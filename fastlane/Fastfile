@@ -1,0 +1,173 @@
+# Firebase App Distribution for Android test builds, and iOS archives (see README).
+#
+# Android: uploads the Ansible / Gradle release APK to Firebase App Distribution. iOS: archives the app and exports an
+# IPA (no Firebase upload). The native projects are generated (android/, ios/ are git-ignored), so fastlane lives at
+# the project root.
+#
+# With no fastlane/.env, fastlane loads the project's .env (written by the Ansible deploy role, with APP_STAGE), and
+# `--env local` adds .env.local. Variables already set in the shell win over both.
+
+default_platform(:android)
+
+ROOT = File.expand_path('..', FastlaneCore::FastlaneFolder.path)
+STAGES = %w[local latest demo live].freeze
+
+ANDROID_PACKAGE = 'org.hi.patient'
+IOS_BUNDLE_ID = 'org.hi.telerehabilitation'
+# The generated Xcode project, workspace and scheme (app.config.ts's IOS_PROJECT_NAME)
+IOS_PROJECT = 'PatientApp'
+DEFAULT_APK = 'android/app/build/outputs/apk/release/app-release.apk'
+
+def project_path(path)
+  File.expand_path(path, ROOT)
+end
+
+# Same rule as app.config.ts: unset means live, an unknown stage fails rather than uploading to the wrong app.
+def app_stage
+  stage = ENV['APP_STAGE'].to_s.strip
+  stage = 'live' if stage.empty?
+  UI.user_error!("APP_STAGE must be one of #{STAGES.join(', ')}, not \"#{stage}\"") unless STAGES.include?(stage)
+  stage
+end
+
+# app.config.ts's stageAppId: each Android stage other than live is its own app, so its own Firebase app. iOS keeps
+# IOS_BUNDLE_ID for every stage.
+def stage_app_id(store_id)
+  app_stage == 'live' ? store_id : "#{store_id}.#{app_stage}"
+end
+
+def env_list(name)
+  ENV[name].to_s.split(',').map(&:strip).reject(&:empty?)
+end
+
+# One google-services.json holds a client per stage's package; take that client's app id.
+def android_firebase_app_id
+  return ENV['FIREBASE_APP_ID'] unless ENV['FIREBASE_APP_ID'].to_s.empty?
+
+  file = project_path(ENV['GOOGLE_SERVICES_JSON'] || 'google-services.json')
+  UI.user_error!("#{file} not found: place it at the project root or set FIREBASE_APP_ID") unless File.exist?(file)
+
+  package = stage_app_id(ANDROID_PACKAGE)
+  client = JSON.parse(File.read(file))['client'].find do |c|
+    c.dig('client_info', 'android_client_info', 'package_name') == package
+  end
+  UI.user_error!("#{file} has no client for #{package}") unless client
+  client.dig('client_info', 'mobilesdk_app_id')
+end
+
+def release_notes(options)
+  return options[:notes] if options[:notes]
+  return File.read(project_path(ENV['RELEASE_NOTES_FILE'])) unless ENV['RELEASE_NOTES_FILE'].to_s.empty?
+  return ENV['RELEASE_NOTES'] unless ENV['RELEASE_NOTES'].to_s.empty?
+
+  Dir.chdir(ROOT) do
+    branch = ENV['GIT_BRANCH'] || sh('git rev-parse --abbrev-ref HEAD', log: false).strip
+    commit = sh('git log -1 --format="%h %s"', log: false).strip
+    "#{[ENV['APP_VERSION'], app_stage].compact.join(' ')} from #{branch}\n#{commit}"
+  end
+rescue StandardError
+  "#{app_stage} build"
+end
+
+# Credentials: a service account key with the "Firebase App Distribution Admin" role, by path
+# (FIREBASE_SERVICE_ACCOUNT, or GOOGLE_APPLICATION_CREDENTIALS, which the plugin reads itself), else a
+# `firebase login:ci` token (FIREBASE_TOKEN, read by the plugin; deprecated by Google).
+def upload_to_firebase(app_id:, artifact:, options:, **artifact_options)
+  UI.user_error!("#{artifact} not found: build it first or pass its path") unless File.exist?(artifact)
+
+  credentials = ENV['FIREBASE_SERVICE_ACCOUNT'].to_s.empty? ? nil : project_path(ENV['FIREBASE_SERVICE_ACCOUNT'])
+  groups = options[:groups] || env_list('FIREBASE_GROUPS').join(',')
+  testers = options[:testers] || env_list('FIREBASE_TESTERS').join(',')
+
+  UI.message("Uploading #{artifact} (#{app_stage}) to Firebase app #{app_id}")
+  firebase_app_distribution(
+    app: app_id,
+    service_credentials_file: credentials,
+    groups: groups.empty? ? nil : groups,
+    testers: testers.empty? ? nil : testers,
+    release_notes: release_notes(options),
+    **artifact_options,
+  )
+end
+
+platform :android do
+  desc 'Upload the release APK to Firebase App Distribution'
+  desc 'Options: apk (default android/app/build/outputs/apk/release/app-release.apk), groups, testers, notes'
+  lane :distribute do |options|
+    apk = project_path(options[:apk] || ENV['FIREBASE_APK'] || DEFAULT_APK)
+    upload_to_firebase(
+      app_id: android_firebase_app_id,
+      artifact: apk,
+      options: options,
+      android_artifact_type: 'APK',
+      android_artifact_path: apk,
+    )
+  end
+end
+
+platform :ios do
+  # Archives the generated project (`npx expo prebuild --platform ios` for the same APP_STAGE first) and exports the
+  # IPA into build/ios, keeping the .xcarchive beside it (Xcode's Organizer can upload or re-export it).
+  # Signing is automatic for the team in app.json: Xcode creates or updates the certificates and profiles, with the
+  # Apple account signed in to Xcode, or an App Store Connect API key (ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID) on a
+  # machine without one. An ad hoc profile only lists the devices registered with the team when it's made.
+  desc 'Archive the iOS app and export an IPA into build/ios'
+  desc 'Options: method (ad-hoc, app-store, development, enterprise; default app-store for live, else ad-hoc), configuration (Release), open (true: show the archive in Xcode Organizer)'
+  lane :archive do |options|
+    workspace = project_path("ios/#{IOS_PROJECT}.xcworkspace")
+    UI.user_error!("#{workspace} not found: run `npx expo prebuild --platform ios` first") unless File.exist?(workspace)
+
+    # Every stage is the store app on iOS (TestFlight); a project generated with another id would upload elsewhere.
+    bundle_id = IOS_BUNDLE_ID
+    pbxproj = File.read(project_path("ios/#{IOS_PROJECT}.xcodeproj/project.pbxproj"))
+    built_ids = pbxproj.scan(/PRODUCT_BUNDLE_IDENTIFIER = "?([^";]+)"?;/).flatten.uniq
+    unless built_ids == [bundle_id]
+      UI.user_error!("ios/ is for #{built_ids.join(', ')}, not #{bundle_id}: run `npx expo prebuild --platform ios --clean`")
+    end
+
+    # Prebuild copies the plist in; one for another app would register push tokens with the wrong Firebase app.
+    built_plist = project_path("ios/#{IOS_PROJECT}/GoogleService-Info.plist")
+    built_plist_id = File.exist?(built_plist) ? Plist.parse_xml(built_plist)['BUNDLE_ID'] : nil
+    unless built_plist_id == bundle_id
+      UI.user_error!("ios/#{IOS_PROJECT}/GoogleService-Info.plist is for #{built_plist_id || 'nothing (missing)'}, not #{bundle_id}: " \
+                     "place its GoogleService-Info.plist at the project root and run `npx expo prebuild --platform ios --clean`")
+    end
+
+    team_id = pbxproj[/DEVELOPMENT_TEAM = "?(\w+)"?;/, 1] || JSON.parse(File.read(project_path('app.json'))).dig('expo', 'ios', 'appleTeamId')
+    method = options[:method] || ENV['IOS_EXPORT_METHOD'] || (app_stage == 'live' ? 'app-store' : 'ad-hoc')
+    version = ENV['APP_VERSION'].to_s.empty? ? JSON.parse(File.read(project_path('app.json'))).dig('expo', 'version') : ENV['APP_VERSION']
+    name = ["OpenTeleRehab-#{version}", app_stage == 'live' ? nil : app_stage, method].compact.join('-')
+    output_directory = project_path('build/ios')
+
+    xcargs = ['-allowProvisioningUpdates']
+    unless ENV['ASC_KEY_PATH'].to_s.empty?
+      xcargs += [
+        "-authenticationKeyPath #{project_path(ENV['ASC_KEY_PATH']).shellescape}",
+        "-authenticationKeyID #{ENV.fetch('ASC_KEY_ID').shellescape}",
+        "-authenticationKeyIssuerID #{ENV.fetch('ASC_ISSUER_ID').shellescape}",
+      ]
+    end
+
+    UI.message("Archiving #{bundle_id} #{version} (#{app_stage}) for #{method}, team #{team_id}")
+    ipa = build_app(
+      workspace: workspace,
+      scheme: IOS_PROJECT,
+      configuration: options[:configuration] || 'Release',
+      export_method: method,
+      export_team_id: team_id,
+      export_options: { signingStyle: 'automatic', teamID: team_id },
+      xcargs: xcargs.join(' '),
+      output_directory: output_directory,
+      output_name: "#{name}.ipa",
+      archive_path: File.join(output_directory, "#{name}.xcarchive"),
+      buildlog_path: File.join(output_directory, 'logs'),
+      clean: true,
+      include_symbols: true,
+    )
+    UI.success("IPA: #{ipa}")
+    archive_path = File.join(output_directory, "#{name}.xcarchive")
+    UI.success("Archive: #{archive_path}")
+    sh('open', archive_path) if options[:open].to_s == 'true'
+    ipa
+  end
+end

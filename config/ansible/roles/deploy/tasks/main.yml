@@ -1,78 +1,68 @@
 ---
-
-- name: remove node_modules folder
-  shell: rm -rf node_modules
-  args:
-    chdir: '{{ workspace }}'
-  ignore_errors: true
-
-- name: Run yarn to clean cache and install node packages
-  shell: 'yarn {{ item }}'
-  args:
-    chdir: '{{ workspace }}'
-  loop:
-    - 'cache clean'
-    - 'install'
-  environment:
-    PATH: "{{ node_home }}/bin:{{ ansible_facts['env']['PATH'] }}"
-
-- name: Run yarn patch node packages
-  shell: yarn patch-package
-  args:
-    chdir: '{{ workspace }}'
-  environment:
-    PATH: "{{ node_home }}/bin:{{ ansible_facts['env']['PATH'] }}"
-
 - name: Configure properties
   template:
     src: '{{ item.src }}'
     dest: '{{ item.dest }}'
-    mode: 0755
+    mode: 0644
   loop:
-    - {src: 'settings.js.j2', dest: '{{ workspace }}/config/settings.js'}
-    - {src: 'build.gradle.j2', dest: '{{ workspace }}/android/build.gradle'}
-    - {src: 'local.properties.j2', dest: '{{ workspace }}/android/local.properties'}
-    - {src: 'gradle.properties.j2', dest: '{{ workspace }}/{{ android_build_path }}/app/gradle.properties'}
+    - { src: 'dot-env.j2', dest: '{{ workspace }}/.env' }
 
-- name: Configure firebase google services for development
-  copy:
-    src: '{{ item.src }}'
-    dest: '{{ item.dest }}'
-    mode: 0755
-  loop:
-    - {src: google-services.json.vault, dest: '{{ workspace }}/{{ android_build_path }}/app/google-services.json'}
-    - {src: GoogleService-Info.plist.vault, dest: '{{ workspace }}/ios/GoogleService-Info.plist'}
-  when: stage != 'live'
+- name: Build with the decrypted keystore in place
+  block:
+    - name: Place Android release keystore
+      copy:
+        src: 'release-key.keystore.vault'
+        dest: '{{ workspace }}/release-key.keystore'
+        mode: '0600'
 
-- name: Configure firebase google services for production
-  copy:
-    src: '{{ item.src }}'
-    dest: '{{ item.dest }}'
-    mode: 0755
-  loop:
-    - {src: google-services.json.live.vault, dest: '{{ workspace }}/android/app/google-services.json'}
-    - {src: GoogleService-Info.plist.live.vault, dest: '{{ workspace }}/ios/GoogleService-Info.plist'}
-  when: stage == 'live'
+    - name: Place Firebase config files for stage
+      copy:
+        src: '{{ item.src }}'
+        dest: '{{ item.dest }}'
+        mode: '0644'
+      loop:
+        # One file for every stage: it has a client for each stage's Android package (org.hi.patient[.<stage>])
+        - { src: 'google-services.json.vault', dest: '{{ workspace }}/google-services.json' }
+        # One file for every stage too: each builds the store app's iOS bundle id, org.hi.telerehabilitation
+        - { src: 'GoogleService-Info.plist.vault', dest: '{{ workspace }}/GoogleService-Info.plist' }
 
-- name: Configure Android release key
-  copy:
-    src: release-key.keystore.vault
-    dest: '{{ workspace }}/{{ android_build_path }}/app/release-key.keystore'
+    - name: Change node version
+      shell: 'n {{ node_version }}'
 
-- name: Build Android apk release app
-  shell: './gradlew {{ item }}'
-  args:
-    chdir: '{{ workspace }}/{{ android_build_path }}'
-  loop:
-    - assembleRelease
-    - bundleRelease
-    # Native symbols are not uploaded by the build, the Crashlytics task must run explicitly
-    - app:uploadCrashlyticsSymbolFileRelease
-  environment:
-    JAVA_HOME: /usr/lib/jvm/jdk-17
-    PATH: "{{ node_home }}/bin:{{ ansible_facts['env']['PATH'] }}"
+    - name: Run yarn to clean cache and install node packages
+      shell: 'yarn {{ item }}'
+      args:
+        chdir: '{{ workspace }}'
+      loop:
+        - 'install'
+        - 'patch-package'
+      environment:
+        PATH: "{{ node_home }}/bin:{{ ansible_facts['env']['PATH'] }}"
 
-- name: Copy release apk file to packages server
+    - name: Generate the native Android project
+      shell: 'npx --yes expo prebuild --platform android --clean --no-install'
+      args:
+        chdir: '{{ workspace }}'
+
+    - name: Build the signed release APK and AAB
+      shell: './gradlew :app:assembleRelease :app:bundleRelease :app:uploadCrashlyticsSymbolFileRelease --no-daemon'
+      args:
+        chdir: '{{ workspace }}/android'
+      environment:
+        ORG_GRADLE_PROJECT_HIV_UPLOAD_STORE_FILE: '{{ workspace }}/release-key.keystore'
+        ORG_GRADLE_PROJECT_HIV_UPLOAD_STORE_PASSWORD: '{{ store_pass }}'
+        ORG_GRADLE_PROJECT_HIV_UPLOAD_KEY_ALIAS: '{{ keystore_alias }}'
+        ORG_GRADLE_PROJECT_HIV_UPLOAD_KEY_PASSWORD: '{{ key_pass }}'
+        ORG_GRADLE_PROJECT_HIV_UPLOAD_REQUIRED: 'true'
+  always:
+    # Not left in the workspace, also when the build fails. The Firebase files stay: they're compiled into the app
+    # anyway, and a local run with workspace=<checkout> would otherwise delete the developer's copies.
+    - name: Remove the decrypted keystore
+      file:
+        path: '{{ workspace }}/release-key.keystore'
+        state: absent
+
+- name: Copy release apk and aab files to packages server
   shell: 'scp {{ item }}'
   args:
     chdir: '{{ workspace }}'

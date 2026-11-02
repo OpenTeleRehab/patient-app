@@ -6,8 +6,13 @@ git_repos:                  'git@git.web-essentials.asia:hiv-tra-20/patient-app.
 
 stage:                      'latest'
 
-node_version:               '20.20.2'
+node_version:               '26.13.1'
 node_home:                  '/usr/local/n/versions/node/{{ node_version }}'
+
+# App version major.minor.patch (patch_release_version comes from the build job, as before). Builds are named
+# <version>-<stage> except live; the versionCode follows from it (app.config.ts).
+major_release_version:      '2'
+minor_release_version:      '0'
 
 patient_api_base_url:       'https://{{ stage }}-admin-rehabilitation.wehost.asia/api/patient'
 admin_api_base_url:         'https://{{ stage }}-admin-rehabilitation.wehost.asia/api/admin'
@@ -17,23 +22,16 @@ therapist_base_url:         'https://{{ stage }}-therapist-rehabilitation.wehost
 rocketchat_base_url:        'https://{{ stage }}-chat-rehabilitation.wehost.asia'
 chat_websocket_url:         'wss://{{ stage }}-chat-rehabilitation.wehost.asia/websocket'
 
-is_debug_mode:              'false'
+android_apk_file:           'android/app/build/outputs/apk/release/app-release.apk'
+android_aab_file:           'android/app/build/outputs/bundle/release/app-release.aab'
 
-major_release_version:      '1'
-minor_release_version:      '12'
-
-android_build_path:         'android'
-android_apk_file:           '{{ android_build_path }}/app/build/outputs/apk/release/app-release.apk'
-android_aab_file:           '{{ android_build_path }}/app/build/outputs/bundle/release/app-release.aab'
-andriod_sdk_path:           '{{ jenkin_home }}/Android/Sdk'
-
-android_release_key_src:    '/opt/Android/{{ project_name }}/hiv-release-key.keystore'
 android_release_path:       '/storage/satis/web/apk/{{ project_name }}'
 android_apk_release_file:   '{{ stage }}-{{ build_id }}-{{ ansible_date_time.date }}-app-release.apk'
 android_aab_release_file:   '{{ stage }}-{{ build_id }}-{{ ansible_date_time.date }}-app-release.aab'
 
 store_pass:                 '{{ store_pass_vault }}'
 key_pass:                   '{{ key_pass_vault }}'
+keystore_alias:             'hi-org-release'
 
-appStoreURL:                'https://apps.apple.com/kh/app/opentelerehab/id1553715804'
-playStoreURL:               'market://details?id=org.hi.patient'
+app_store_url:              'https://apps.apple.com/kh/app/opentelerehab/id1553715804'
+play_store_url:             'market://details?id=org.hi.patient'

@@ -1,0 +1,23 @@
+# {{ ansible_managed }}
+# Rendered per stage by the deploy role; Expo loads it before reading app.config.ts and when Metro bundles.
+
+# App version and stage (app.config.ts): version name, Android versionCode and iOS build number
+APP_VERSION={{ major_release_version }}.{{ minor_release_version }}.{{ patch_release_version }}
+APP_STAGE={{ stage }}
+
+# Backend base URLs (see .env.example)
+EXPO_PUBLIC_PATIENT_API_BASE_URL={{ patient_api_base_url }}
+EXPO_PUBLIC_THERAPIST_API_BASE_URL={{ therapist_api_base_url }}
+EXPO_PUBLIC_ADMIN_API_BASE_URL={{ admin_api_base_url }}
+EXPO_PUBLIC_PHONE_API_BASE_URL={{ phone_api_base_url }}
+EXPO_PUBLIC_THERAPIST_BASE_URL={{ therapist_base_url }}
+EXPO_PUBLIC_CHAT_API_BASE_URL={{ rocketchat_base_url }}
+EXPO_PUBLIC_CHAT_WEBSOCKET_URL={{ chat_websocket_url }}
+
+# Store listings opened by the update prompt (VersionChecker)
+EXPO_PUBLIC_APP_STORE_URL={{ app_store_url }}
+EXPO_PUBLIC_PLAY_STORE_URL={{ play_store_url }}
+
+# Firebase config files (placed decrypted by the deploy role; paths read by app.config.ts)
+GOOGLE_SERVICES_JSON=./google-services.json
+GOOGLE_SERVICE_INFO_PLIST=./GoogleService-Info.plist

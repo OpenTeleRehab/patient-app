@@ -1,0 +1,13 @@
+diff --git a/node_modules/react-native-otp-entry/dist/OtpInput/OtpInput.js b/node_modules/react-native-otp-entry/dist/OtpInput/OtpInput.js
+index 4b9c3f1..c3c98c9 100644
+--- a/node_modules/react-native-otp-entry/dist/OtpInput/OtpInput.js
++++ b/node_modules/react-native-otp-entry/dist/OtpInput/OtpInput.js
+@@ -64,7 +64,7 @@ exports.OtpInput = (0, react_1.forwardRef)((props, ref) => {
+             const isFocusedInput = index === focusedInputIndex && !disabled && Boolean(isFocused);
+             const isFilledLastInput = text.length === numberOfDigits && index === text.length - 1;
+             const isFocusedContainer = isFocusedInput || (isFilledLastInput && Boolean(isFocused));
+-            return (React.createElement(react_native_1.Pressable, { key: `${char}-${index}`, disabled: disabled, onPress: handlePress, style: generatePinCodeContainerStyle(isFocusedContainer, char), testID: "otp-input" }, isFocusedInput && !hideStick ? (React.createElement(VerticalStick_1.VerticalStick, { focusColor: focusColor, style: focusStickStyle, focusStickBlinkingDuration: focusStickBlinkingDuration })) : (React.createElement(react_native_1.Text, { ...textProps, testID: textProps?.testID ? `${textProps.testID}-${index}` : undefined, style: [
++            return (React.createElement(react_native_1.Pressable, { key: `${char}-${index}`, accessible: false, importantForAccessibility: "no-hide-descendants", accessibilityElementsHidden: true, disabled: disabled, onPress: handlePress, style: generatePinCodeContainerStyle(isFocusedContainer, char), testID: "otp-input" }, isFocusedInput && !hideStick ? (React.createElement(VerticalStick_1.VerticalStick, { focusColor: focusColor, style: focusStickStyle, focusStickBlinkingDuration: focusStickBlinkingDuration })) : (React.createElement(react_native_1.Text, { ...textProps, testID: textProps?.testID ? `${textProps.testID}-${index}` : undefined, style: [
+                     OtpInput_styles_1.styles.codeText,
+                     pinCodeTextStyle,
+                     isPlaceholderCell ? placeholderStyle : {},
