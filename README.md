@@ -115,7 +115,7 @@ The APK is in `android/app/build/outputs/apk/release/`. [TODO] The generated pro
 
 ## Android (.aab, Google Play)
 
-`make build-android-<stage>` (e.g. `make build-android-live`) builds both the APK and the AAB in one Gradle run (`:app:assembleRelease :app:bundleRelease`), regenerating `android/` for the stage and signing with the upload keystore from the Ansible vault (`SIGN=0` for the debug key, not for live). The AAB is in `android/app/build/outputs/bundle/release/app-release.aab`.
+`make build-android-<stage>` (e.g. `make build-android-live`) builds both the APK and the AAB in one Gradle run (`:app:assembleRelease :app:bundleRelease`), regenerating `android/` for the stage and signing with the upload keystore from the Ansible vault (`SIGN=0` for the debug key, not for live; `CRASHLYTICS=1` also uploads the native symbols). The Jenkins / Ansible build runs the same target with the keystore it decrypted (the `ORG_GRADLE_PROJECT_HIV_UPLOAD_*` properties in the environment, used instead of the vault) and the `.env` it renders (`STAGE_FILE`). The AAB is in `android/app/build/outputs/bundle/release/app-release.aab`.
 
 ## iOS (.ipa)
 

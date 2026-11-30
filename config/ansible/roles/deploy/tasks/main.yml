@@ -39,16 +39,14 @@
       environment:
         PATH: "{{ node_home }}/bin:{{ ansible_facts['env']['PATH'] }}"
 
-    - name: Generate the native Android project
-      shell: 'npx --yes expo prebuild --platform android --clean --no-install'
+    # Generates the native Android project for the stage, then builds the signed release APK and AAB and uploads the
+    # native symbols. STAGE_FILE: the .env rendered above (the .env.<stage> files are git-ignored, not in the workspace).
+    - name: Generate the native Android project and build the signed release APK and AAB
+      shell: "make build-android-{{ stage }} STAGE_FILE='{{ workspace }}/.env' CRASHLYTICS=1"
       args:
         chdir: '{{ workspace }}'
-
-    - name: Build the signed release APK and AAB
-      shell: './gradlew :app:assembleRelease :app:bundleRelease :app:uploadCrashlyticsSymbolFileRelease --no-daemon'
-      args:
-        chdir: '{{ workspace }}/android'
       environment:
+        PATH: "{{ node_home }}/bin:{{ ansible_facts['env']['PATH'] }}"
         ORG_GRADLE_PROJECT_HIV_UPLOAD_STORE_FILE: '{{ workspace }}/release-key.keystore'
         ORG_GRADLE_PROJECT_HIV_UPLOAD_STORE_PASSWORD: '{{ store_pass }}'
         ORG_GRADLE_PROJECT_HIV_UPLOAD_KEY_ALIAS: '{{ keystore_alias }}'

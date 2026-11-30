@@ -34,12 +34,19 @@ SIGN ?= 1
 KEYSTORE_VAULT ?= config/ansible/roles/deploy/files/release-key.keystore.vault
 SIGNING_VARS_VAULT ?= config/ansible/group_vars/all/vault.yml
 KEY_ALIAS ?= hi-org-release
+# The Ansible deploy role decrypts the keystore itself and passes the ORG_GRADLE_PROJECT_HIV_UPLOAD_* properties in the
+# environment: they're then used as given, without the vault.
+SIGNING_FROM_ENV = $(if $(ORG_GRADLE_PROJECT_HIV_UPLOAD_STORE_FILE),1)
+# CRASHLYTICS=1 also uploads the native symbols (as the Jenkins build does).
+CRASHLYTICS ?= 0
+GRADLE_TASKS = :app:assembleRelease :app:bundleRelease $(if $(filter 1,$(CRASHLYTICS)),:app:uploadCrashlyticsSymbolFileRelease)
 
 export FIREBASE_SERVICE_ACCOUNT
 
 FASTLANE_OPTIONS = $(if $(GROUPS),groups:"$(GROUPS)") $(if $(TESTERS),testers:"$(TESTERS)") $(if $(NOTES),notes:"$(NOTES)")
-STAGE_FILE = $(CURDIR)/.env.$(STAGE)
-STAGE_ENV = $(if $(STAGE),set -a && . "$(STAGE_FILE)" && set +a && APP_STAGE=$(STAGE))
+# The stage's env file; the Ansible deploy role passes the .env it renders (STAGE_FILE=<workspace>/.env).
+STAGE_FILE ?= .env.$(STAGE)
+STAGE_ENV = $(if $(STAGE),set -a && . "$(abspath $(STAGE_FILE))" && set +a && APP_STAGE=$(STAGE))
 # The stages this checkout can build: one per .env.<stage> file (.env.local only exists on a developer's machine).
 STAGES = $(sort $(patsubst .env.%,%,$(filter-out .env.example,$(wildcard .env.*))))
 
@@ -54,7 +61,7 @@ help:
 	$(call echo_title,Test an upload: build the release APK for a stage and upload it)
 	@echo "  make test-upload-<stage> [GROUPS=qa] [TESTERS=a@x.org,b@x.org] [NOTES='...']"
 	$(call echo_title,Build the release APK and AAB for a stage)
-	@echo "  make build-android-<stage> [SIGN=0]"
+	@echo "  make build-android-<stage> [SIGN=0] [CRASHLYTICS=1]"
 	$(call echo_title,Upload an APK already built)
 	@echo "  make distribute-android-<stage> [APK=path/to/app.apk] [GROUPS=qa]"
 	$(call echo_title,Archive the iOS app for a stage and export the IPA into build/ios)
@@ -72,8 +79,8 @@ bundle-install:
 # Without the stage's file, the build would take the server URLs from .env.local: an app of that stage on the
 # local backend.
 check-stage:
-	@if [ -n "$(STAGE)" ] && [ ! -f "$(STAGE_FILE)" ]; then \
-		echo -e "${colorRed}$(STAGE_FILE) not found. Stages: $(STAGES); add .env.$(STAGE) with the stage's URLs (as .env.latest) for a new one${colorOff}"; \
+	@if [ -n "$(STAGE)" ] && [ ! -f "$(abspath $(STAGE_FILE))" ]; then \
+		echo -e "${colorRed}$(abspath $(STAGE_FILE)) not found. Stages: $(STAGES); add .env.$(STAGE) with the stage's URLs (as .env.latest) for a new one${colorOff}"; \
 		exit 1; \
 	fi
 
@@ -83,7 +90,11 @@ check-signing:
 		echo -e "${colorRed}A live build must be signed with the release key: drop SIGN=0${colorOff}"; \
 		exit 1; \
 	fi
-	@if [ "$(SIGN)" != 0 ] && [ ! -f "$(KEYSTORE_VAULT)" ]; then \
+	@if [ "$(SIGN)" != 0 ] && [ -n "$(SIGNING_FROM_ENV)" ] && [ ! -f "$(ORG_GRADLE_PROJECT_HIV_UPLOAD_STORE_FILE)" ]; then \
+		echo -e "${colorRed}Keystore not found: $(ORG_GRADLE_PROJECT_HIV_UPLOAD_STORE_FILE)${colorOff}"; \
+		exit 1; \
+	fi
+	@if [ "$(SIGN)" != 0 ] && [ -z "$(SIGNING_FROM_ENV)" ] && [ ! -f "$(KEYSTORE_VAULT)" ]; then \
 		echo -e "${colorRed}$(KEYSTORE_VAULT) not found (or pass SIGN=0 for the debug key)${colorOff}"; \
 		exit 1; \
 	fi
@@ -101,7 +112,10 @@ build-android: check-stage check-signing
 	$(call echo_title,Building the release APK and AAB for $(or $(STAGE),the .env stage))
 	$(STAGE_ENV) npx expo prebuild --platform android --clean --no-install
 ifeq ($(SIGN),0)
-	cd android && $(STAGE_ENV) ./gradlew :app:assembleRelease :app:bundleRelease
+	cd android && $(STAGE_ENV) ./gradlew $(GRADLE_TASKS)
+else ifneq ($(SIGNING_FROM_ENV),)
+	@echo "Signing with the keystore given in the environment"
+	cd android && $(STAGE_ENV) ORG_GRADLE_PROJECT_HIV_UPLOAD_REQUIRED=true ./gradlew $(GRADLE_TASKS)
 else
 	@set -eo pipefail; \
 	signing=$$(mktemp -d); trap 'rm -rf "$$signing"' EXIT; \
@@ -115,7 +129,7 @@ else
 	export ORG_GRADLE_PROJECT_HIV_UPLOAD_REQUIRED=true; \
 	rm "$$signing/vars.yml"; \
 	echo "Signing with the release key ($(KEY_ALIAS))"; \
-	cd android && $(STAGE_ENV) ./gradlew :app:assembleRelease :app:bundleRelease
+	cd android && $(STAGE_ENV) ./gradlew $(GRADLE_TASKS)
 endif
 
 distribute-android: check-stage check-credentials
