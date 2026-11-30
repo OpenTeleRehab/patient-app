@@ -39,7 +39,9 @@ KEY_ALIAS ?= hi-org-release
 SIGNING_FROM_ENV = $(if $(ORG_GRADLE_PROJECT_HIV_UPLOAD_STORE_FILE),1)
 # CRASHLYTICS=1 also uploads the native symbols (as the Jenkins build does).
 CRASHLYTICS ?= 0
-GRADLE_TASKS = :app:assembleRelease :app:bundleRelease $(if $(filter 1,$(CRASHLYTICS)),:app:uploadCrashlyticsSymbolFileRelease)
+# A daemon left running finds `node` (settings.gradle) on the PATH it started with, not this build's, and one older than
+# a JDK update can't start processes at all ("Cannot run program node"), so each release build gets a fresh JVM.
+GRADLE_TASKS = :app:assembleRelease :app:bundleRelease $(if $(filter 1,$(CRASHLYTICS)),:app:uploadCrashlyticsSymbolFileRelease) --no-daemon
 
 export FIREBASE_SERVICE_ACCOUNT
 
