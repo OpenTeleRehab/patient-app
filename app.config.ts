@@ -35,8 +35,10 @@ function androidTargetSdk(plugins: Plugin[] = []): number {
   return targetSdk;
 }
 
-// The old app's formula (targetSdk * 10000000 + major * 10000 + minor * 100 + patch), so the code stays above the
-// store builds and goes up with each release. iOS gets the same number as its build number.
+// targetSdk * 10000000 + major * 1000000 + minor * 10000 + patch. The patch is the Jenkins deploy id (hundreds by
+// now), which the old app's `major * 10000 + minor * 100 + patch` let carry into the minor, so a later minor could get
+// a lower code. 2.x codes (362000000 up) stay above the old store builds (360011200 + patch) and this app's earlier
+// builds (360020000 + patch). iOS gets the same number as its build number.
 function appVersion(version: string, targetSdk: number) {
   if (!APP_STAGES.includes(APP_STAGE)) {
     throw new Error(`APP_STAGE must be one of ${APP_STAGES.join(', ')}, not "${APP_STAGE}"`);
@@ -51,15 +53,15 @@ function appVersion(version: string, targetSdk: number) {
   const [major, minor, patch] = match.slice(1).map(Number);
 
   // A larger minor or patch would carry into the next digit and could repeat or go below an earlier code
-  if (major > 999 || minor > 99 || patch > 99) {
-    throw new Error(`The app version ${version} doesn't fit the versionCode (major < 1000, minor and patch < 100)`);
+  if (major > 9 || minor > 99 || patch > 9999) {
+    throw new Error(`The app version ${version} doesn't fit the versionCode (major < 10, minor < 100, patch < 10000)`);
   }
 
   return {
     // Android's versionName and the About page; App Store versions must be numbers only, so iOS gets `ios.version`
     name: APP_STAGE === 'live' ? version : `${version}-${APP_STAGE}`,
     number: version,
-    code: targetSdk * 10000000 + major * 10000 + minor * 100 + patch,
+    code: targetSdk * 10000000 + major * 1000000 + minor * 10000 + patch,
   };
 }
 
