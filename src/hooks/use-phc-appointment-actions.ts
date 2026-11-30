@@ -1,0 +1,102 @@
+import { useTranslation } from 'react-i18next';
+
+import { alert, confirm } from '@/confirm';
+import { getErrorMessage, isRejectedByServer } from '@/errors/api-error-message';
+import {
+  useAcceptWorkerAppointmentMutation,
+  useDeclineWorkerAppointmentMutation,
+  useDeletePatientAppointmentMutation,
+  useDeleteWorkerAppointmentMutation,
+  useUpdatePatientAppointmentStatusMutation,
+} from '@/store/api/phc-appointment-api';
+import { toast } from '@/toast';
+import type { PhcAppointmentItem } from '@/utils/phc-appointment';
+
+export function usePhcAppointmentActions() {
+  const { t } = useTranslation();
+  const [updatePatientStatus] = useUpdatePatientAppointmentStatusMutation();
+  const [acceptWorker] = useAcceptWorkerAppointmentMutation();
+  const [declineWorker] = useDeclineWorkerAppointmentMutation();
+  const [deletePatient] = useDeletePatientAppointmentMutation();
+  const [deleteWorker] = useDeleteWorkerAppointmentMutation();
+
+  const run = async (
+    options: { title: string; message: string; icon: string; destructive?: boolean; success: string },
+    action: () => Promise<unknown>,
+  ) => {
+    const isConfirmed = await confirm({
+      title: options.title,
+      message: options.message,
+      confirmText: t('common.ok'),
+      cancelText: t('common.cancel'),
+      icon: options.icon,
+      destructive: options.destructive,
+    });
+
+    if (!isConfirmed) {
+      return false;
+    }
+
+    try {
+      await action();
+    } catch (error) {
+      // A refusal's message is a translation key
+      await alert({
+        variant: 'error',
+        title: options.title,
+        message: isRejectedByServer(error) && error.message ? t(error.message) : getErrorMessage(error),
+      });
+
+      return false;
+    }
+
+    toast.success(options.success);
+    return true;
+  };
+
+  const accept = (item: PhcAppointmentItem) =>
+    run(
+      {
+        title: t('phc.appointment.invitation.accept'),
+        message: t('phc.appointment.invitation.accept.confirm_message'),
+        icon: 'event-available',
+        success: t('phc.appointment.message.accept_success'),
+      },
+      () =>
+        item.kind === 'patient'
+          ? updatePatientStatus({ id: item.appointment.id, therapist_status: 'accepted' }).unwrap()
+          : acceptWorker(item.appointment.id).unwrap(),
+    );
+
+  const decline = (item: PhcAppointmentItem) =>
+    run(
+      {
+        title: t('phc.appointment.invitation.decline'),
+        message: t('phc.appointment.invitation.decline.confirm_message'),
+        icon: 'event-busy',
+        destructive: true,
+        success: t('phc.appointment.message.decline_success'),
+      },
+      () =>
+        item.kind === 'patient'
+          ? updatePatientStatus({ id: item.appointment.id, therapist_status: 'rejected' }).unwrap()
+          : declineWorker(item.appointment.id).unwrap(),
+    );
+
+  const cancel = (item: PhcAppointmentItem) =>
+    run(
+      {
+        title: t('phc.appointment.cancel'),
+        message: t('phc.appointment.cancel.confirm_message'),
+        icon: 'event-busy',
+        destructive: true,
+        success: t('phc.appointment.message.cancel_success'),
+      },
+      () =>
+        item.kind === 'patient'
+          ? deletePatient(item.appointment.id).unwrap()
+          : deleteWorker(item.appointment.id).unwrap(),
+    );
+
+  return { accept, decline, cancel };
+}

@@ -1,76 +1,75 @@
-# OSX
-#
-.DS_Store
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
 
-# Xcode
-#
-build/
-*.pbxuser
-!default.pbxuser
-*.mode1v3
-!default.mode1v3
-*.mode2v3
-!default.mode2v3
-*.perspectivev3
-!default.perspectivev3
-xcuserdata
-*.xccheckout
-*.moved-aside
-DerivedData
-*.hmap
-*.ipa
-*.xcuserstate
-
-# iOS
-#
-ios/GoogleService-Info.plist
-
-# Android/IntelliJ
-#
-build/
-.idea
-.gradle
-local.properties
-*.iml
-android/.kotlin/
-/android/build.gradle
-/android/app/gradle.properties
-
-# node.js
-#
+# dependencies
 node_modules/
-npm-debug.log
-yarn-error.log
 
-# BUCK
-buck-out/
-\.buckd/
-*.keystore
-!debug.keystore
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
 
-# fastlane
-#
-# It is recommended to not store the screenshots in the git repo. Instead, use fastlane to re-generate the
-# screenshots whenever they are needed.
-# For more information about the recommended setup visit:
-# https://docs.fastlane.tools/best-practices/source-control/
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
 
-*/fastlane/report.xml
-*/fastlane/Preview.html
-*/fastlane/screenshots
+# Metro
+.metro-health-check*
 
-# Bundle artifact
-*.jsbundle
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
 
-# CocoaPods
-/ios/Pods/
-/ios/PatientApp.xcworkspace/
-/ios/Podfile.lock
+# macOS
+.DS_Store
+*.pem
 
-# App
-/config/settings.js
-/android/app/google-services.json
-/ios/GoogleService-Info.plist
-firebase.json
+# local env files
+.env*.local
+/.env
+/.env.demo
+/.env.latest
+/.env.live
+# decrypted Android release keystore (placed by the deploy role / decrypted for a local build)
+/release-key.keystore
+# Gradle output of the local Expo modules (modules/*/android), written by every Android build
+modules/*/android/build/
+modules/*/android/.cxx/
 
-.scannerwork/
+# typescript
+*.tsbuildinfo
+
+# Jest coverage reports (yarn test --coverage)
+/coverage/
+
+example
+
+# generated native folders
+/ios
+/android
+
+# Firebase config: per environment, supplied by the build (the previous app didn't commit them either)
+/google-services.json
+/GoogleService-Info.plist
+
+# husky 9 regenerates its hook stubs on yarn install
+.husky/_/
+
+# JetBrains IDEs
+.idea/
+
+# fastlane (Firebase App Distribution): run output, bundler installs, the service account key
+fastlane/report.xml
+fastlane/Preferences/
+fastlane/test_output/
+/.bundle/
+/vendor/bundle/
+/firebase-service-account.json
+# iOS archives and IPAs (fastlane ios archive)
+/build/
