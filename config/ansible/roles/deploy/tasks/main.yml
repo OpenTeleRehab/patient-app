@@ -47,6 +47,7 @@
         chdir: '{{ workspace }}'
       environment:
         PATH: "{{ node_home }}/bin:{{ ansible_facts['env']['PATH'] }}"
+        ANDROID_HOME: '{{ android_sdk_path }}'
         ORG_GRADLE_PROJECT_HIV_UPLOAD_STORE_FILE: '{{ workspace }}/release-key.keystore'
         ORG_GRADLE_PROJECT_HIV_UPLOAD_STORE_PASSWORD: '{{ store_pass }}'
         ORG_GRADLE_PROJECT_HIV_UPLOAD_KEY_ALIAS: '{{ keystore_alias }}'
