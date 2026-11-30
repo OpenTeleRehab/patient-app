@@ -22,6 +22,8 @@ therapist_base_url:         'https://{{ stage }}-therapist-rehabilitation.wehost
 rocketchat_base_url:        'https://{{ stage }}-chat-rehabilitation.wehost.asia'
 chat_websocket_url:         'wss://{{ stage }}-chat-rehabilitation.wehost.asia/websocket'
 
+android_sdk_path:           '{{ jenkin_home }}/Android/Sdk'
+
 android_apk_file:           'android/app/build/outputs/apk/release/app-release.apk'
 android_aab_file:           'android/app/build/outputs/bundle/release/app-release.aab'
 
