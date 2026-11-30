@@ -50,7 +50,7 @@ STAGE_ENV = $(if $(STAGE),set -a && . "$(abspath $(STAGE_FILE))" && set +a && AP
 # The stages this checkout can build: one per .env.<stage> file (.env.local only exists on a developer's machine).
 STAGES = $(sort $(patsubst .env.%,%,$(filter-out .env.example,$(wildcard .env.*))))
 
-.PHONY: all help bundle-install check-stage check-signing check-credentials build-android distribute-android test-upload build-ios
+.PHONY: all help bundle-install check-stage check-signing check-credentials apply-patches build-android distribute-android test-upload build-ios
 
 all: help
 
@@ -105,10 +105,16 @@ check-credentials:
 		exit 1; \
 	fi
 
+# The postinstall applies them, but an install that skipped scripts (or was cut short) leaves the libraries unpatched,
+# and the build then fails late in Gradle or ships without the Twilio fixes. Already applied patches are left as they are.
+apply-patches:
+	$(call echo_title,Applying patches)
+	npx patch-package --error-on-fail
+
 # Each stage is its own app id, so the native project is regenerated for it. The keystore is decrypted into a
 # temporary folder for the Gradle run only and its passwords go to Gradle through the environment, so neither is
 # left on disk nor printed (make echoes the command, not the values).
-build-android: check-stage check-signing
+build-android: check-stage check-signing apply-patches
 	$(call echo_title,Building the release APK and AAB for $(or $(STAGE),the .env stage))
 	$(STAGE_ENV) npx expo prebuild --platform android --clean --no-install
 ifeq ($(SIGN),0)
@@ -137,7 +143,7 @@ distribute-android: check-stage check-credentials
 	$(STAGE_ENV) bundle exec fastlane android distribute apk:"$(APK)" $(FASTLANE_OPTIONS)
 
 # Signing is automatic (Xcode's Apple account, or ASC_KEY_PATH / ASC_KEY_ID / ASC_ISSUER_ID), see fastlane/Fastfile.
-build-ios: check-stage
+build-ios: check-stage apply-patches
 	$(call echo_title,Archiving the iOS app for $(or $(STAGE),the .env stage))
 	$(STAGE_ENV) npx expo prebuild --platform ios --clean
 	$(STAGE_ENV) bundle exec fastlane ios archive $(if $(METHOD),method:"$(METHOD)") $(if $(filter 1,$(OPEN)),open:true)
