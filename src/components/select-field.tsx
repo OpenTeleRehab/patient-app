@@ -52,8 +52,8 @@ type SelectFieldProps<T extends string | number> = {
 };
 
 const SEARCH_THRESHOLD = 10;
-// Leaves the form visible above the sheet
 const DEFAULT_SHEET_HEIGHT = 0.6;
+const SEARCHABLE_SHEET_HEIGHT = 0.85;
 const MAX_FONT_SCALE = 1.4;
 
 const renderBackdrop = (props: BottomSheetBackdropProps) => (
@@ -73,7 +73,7 @@ export function SelectField<T extends string | number>({
   title = accessibilityLabel ?? label,
   placeholder,
   searchable = options.length > SEARCH_THRESHOLD,
-  sheetHeight = DEFAULT_SHEET_HEIGHT,
+  sheetHeight = searchable ? SEARCHABLE_SHEET_HEIGHT : DEFAULT_SHEET_HEIGHT,
 }: SelectFieldProps<T>) {
   const { t } = useTranslation();
   const { theme } = useTheme();
