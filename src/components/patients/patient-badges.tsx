@@ -35,12 +35,10 @@ export const syncStatusKeys: Partial<Record<OfflineStatus, string>> = {
   [OFFLINE_STATUS.SUCCESS]: 'common.sync_success',
 };
 
+export const referralKey = (status: string) => `phc.patient.referral_status.${status}`;
 // The server's `invited` shows as "pending"
-const pendingKey = (prefix: string, status: string) =>
-  `${prefix}.${status === REFERRAL_STATUS.INVITED ? 'pending' : status}`;
-
-export const referralKey = (status: string) => pendingKey('phc.patient.referral_status', status);
-export const transferKey = (status: string) => pendingKey('phc.patient.transfer_status', status);
+export const transferKey = (status: string) =>
+  `phc.patient.transfer_status.${status === TRANSFER_STATUS.INVITED ? 'pending' : status}`;
 
 export const referralColor = (status: string, colors: Colors) =>
   status === REFERRAL_STATUS.INVITED

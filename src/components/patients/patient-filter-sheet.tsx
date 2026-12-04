@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DateField } from '@/components/date-field';
 import { FormSelectField } from '@/components/form-select-field';
 import { Stack } from '@/components/layout';
+import { referralKey } from '@/components/patients/patient-badges';
 import { TextField } from '@/components/text-field';
 import { FontWeight, Spacing } from '@/constants/theme';
 import { useTextFieldController } from '@/forms/use-text-field-controller';
@@ -185,9 +186,9 @@ export function PatientFilterSheet({ ref, onClose }: { ref: Ref<BottomSheetModal
                 label={t('phc.patient.referral_status')}
                 name="referral_status"
                 options={[
-                  { value: REFERRAL_STATUS.INVITED, label: t('phc.patient.referral_status.invited') },
-                  { value: REFERRAL_STATUS.ACCEPTED, label: t('phc.patient.referral_status.accepted') },
-                  { value: REFERRAL_STATUS.DECLINED, label: t('phc.patient.referral_status.declined') },
+                  { value: REFERRAL_STATUS.INVITED, label: t(referralKey(REFERRAL_STATUS.INVITED)) },
+                  { value: REFERRAL_STATUS.ACCEPTED, label: t(referralKey(REFERRAL_STATUS.ACCEPTED)) },
+                  { value: REFERRAL_STATUS.DECLINED, label: t(referralKey(REFERRAL_STATUS.DECLINED)) },
                 ]}
                 placeholder={t('phc.patient.referral_status.placeholder')}
               />
