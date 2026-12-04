@@ -12,7 +12,14 @@ import { FontWeight, Spacing } from '@/constants/theme';
 import { useAppSelector } from '@/store/hooks';
 import { selectScreeningQuestionnaires } from '@/store/screening-questionnaire-slice';
 import { makeStyles } from '@/theme/make-styles';
-import { isQuestionVisible, parseAnswers, scoreAction, sectionScore, toAnswerMap } from '@/utils/screening';
+import {
+  isQuestionVisible,
+  parseAnswers,
+  scoreAction,
+  sectionMaxScore,
+  sectionScore,
+  toAnswerMap,
+} from '@/utils/screening';
 
 // `answers`: the interview's answers as JSON, from the history or the interview just taken
 export default function InterviewDetailScreen() {
@@ -35,7 +42,9 @@ export default function InterviewDetailScreen() {
     return <MainScreen title={t('phc.interview_detail')} onBack={() => router.back()} />;
   }
 
-  const action = scoreAction(sectionScore(section, answers), section.actions);
+  const score = sectionScore(section, answers);
+  const action = scoreAction(score, section.actions);
+  const scoreLabel = `${t('phc.interview_total_score', { total_score: score })} ${t('common.of_total_number', { number: sectionMaxScore(section) })}`;
   const progressLabel = (index: number) => `${index + 1} ${t('common.of_total_number', { number: sections.length })}`;
   const goTo = (index: number) => {
     setStep(index);
@@ -44,7 +53,7 @@ export default function InterviewDetailScreen() {
   };
 
   return (
-    <MainScreen title={t('phc.interview_detail')} onBack={() => router.back()}>
+    <MainScreen scrollToTopKey={step} title={t('phc.interview_detail')} onBack={() => router.back()}>
       <Stack space="three">
         <Text accessibilityRole="header" style={styles.questionnaire}>
           {questionnaire.title}
@@ -58,12 +67,13 @@ export default function InterviewDetailScreen() {
             <ScreeningQuestionView key={question.id} disabled question={question} value={answerMap[question.id]} />
           ))}
 
-        <Stack space={10} style={styles.summary}>
+        <Stack space="three" style={styles.summary}>
           <Text accessibilityRole="header" style={styles.summaryTitle}>
             {t('phc.interview_summary_information')}
           </Text>
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionCardText}>{section.title}</Text>
+          <View accessible style={styles.sectionCard}>
+            <Text style={styles.sectionCardTitle}>{section.title}</Text>
+            <Text style={styles.sectionCardScore}>{scoreLabel}</Text>
           </View>
           {!!action && (
             <View style={styles.action}>
@@ -118,18 +128,28 @@ const useStyles = makeStyles((theme) => ({
     textAlign: 'center',
   },
   sectionCard: {
+    alignItems: 'center',
     backgroundColor: '#E6F1FA',
     borderRadius: 10,
-    padding: Spacing.two,
+    flexDirection: 'row',
+    gap: Spacing.three,
+    padding: Spacing.three,
   },
-  sectionCardText: {
+  sectionCardTitle: {
     color: theme.colors.text,
+    flex: 1,
+  },
+  // Capped, so a long translation or large text still leaves room for the title
+  sectionCardScore: {
+    color: theme.colors.text,
+    fontWeight: FontWeight.bold,
+    maxWidth: '60%',
+    textAlign: 'right',
   },
   action: {
     backgroundColor: theme.colors.primary,
     borderRadius: 15,
-    paddingHorizontal: 10,
-    paddingVertical: Spacing.three,
+    padding: Spacing.three,
   },
   actionText: {
     color: theme.colors.white,

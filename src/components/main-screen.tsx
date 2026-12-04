@@ -10,14 +10,25 @@ type MainScreenProps = PropsWithChildren<{
   headerRight?: ReactNode;
   centered?: boolean;
   footer?: ReactNode;
+  scrollToTopKey?: number;
 }>;
 
-export function MainScreen({ title, onBack, headerAction, headerRight, centered, footer, children }: MainScreenProps) {
+export function MainScreen({
+  title,
+  onBack,
+  headerAction,
+  headerRight,
+  centered,
+  footer,
+  scrollToTopKey,
+  children,
+}: MainScreenProps) {
   return (
     <ScreenLayout
       centered={centered}
       footer={footer}
       header={<HeaderBar action={headerAction} right={headerRight} title={title} onBack={onBack} />}
+      scrollToTopKey={scrollToTopKey}
     >
       {children}
     </ScreenLayout>

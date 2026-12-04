@@ -121,6 +121,26 @@ export function sectionScore(section: ScreeningSection, answers: InterviewAnswer
   return total;
 }
 
+// The same maximum as the therapist portal, which shows this score too: every question counts, also ones skipped by
+// the display rules
+export const sectionMaxScore = (section: ScreeningSection) =>
+  section.questions.reduce((total, question) => {
+    const points = (question.options ?? []).map((option) => option.option_point ?? 0);
+
+    switch (question.question_type) {
+      case 'radio':
+        return total + (points.length > 0 ? Math.max(...points) : 0);
+      case 'checkbox':
+        return total + points.reduce((sum, point) => sum + Math.max(point, 0), 0);
+      case 'open-number':
+        return total + (points[0] ?? 0);
+      case 'rating':
+        return total + (question.options?.[0]?.max ?? 0);
+      default:
+        return total;
+    }
+  }, 0);
+
 export const scoreAction = (score: number, actions: ScreeningSectionAction[] = []) =>
   actions.find((action) => score >= action.from && score <= action.to)?.action_text ?? null;
 
