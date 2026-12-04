@@ -1,10 +1,13 @@
+import { isApiError } from '@/errors/api-error-message';
 import { downloadApiError } from '@/errors/download-error';
 import { reportError } from '@/errors/report-error';
-import type { RootState } from '@/store';
+import type { AppDispatch, RootState } from '@/store';
 import { type ApiError, getApiRequest } from '@/store/api/base-query';
+import { patientDataApi } from '@/store/api/patient-data-api';
 import { runWithSessionRecovery } from '@/store/api/session-recovery';
 import { createAppAsyncThunk, type RejectsWithApiError } from '@/store/thunk';
 import type { TreatmentPlan } from '@/types/activity';
+import type { PatientDataExport } from '@/types/patient-data';
 import {
   chooseDownloadDestination,
   type DownloadDestination,
@@ -45,12 +48,69 @@ async function downloadFromPatientApi(
   }
 }
 
+const EXPORT_POLL_INTERVAL_MS = 3_000;
+// The server stops an export after 15 minutes; it may also wait for others to finish first
+const EXPORT_MAX_WAIT_MS = 30 * 60_000;
+// In a row: a short loss of connection while the server works doesn't matter
+const EXPORT_MAX_NETWORK_ERRORS = 10;
+
+// A server without the export job answers 405, as the path matches another of its routes, or 404
+const isExportJobMissing = (error: unknown) =>
+  isApiError(error) && error.kind === 'rejected' && (error.status === 404 || error.status === 405);
+
+// Resolves the path of the zip once the server has built it. Throws the `ApiError` when it can't.
+async function preparePatientData(dispatch: AppDispatch, timezone: string): Promise<string> {
+  let dataExport: PatientDataExport;
+
+  try {
+    dataExport = await dispatch(patientDataApi.endpoints.startPatientDataExport.initiate({ timezone })).unwrap();
+  } catch (error) {
+    if (isExportJobMissing(error)) {
+      return `/patient/profile/export?timezone=${encodeURIComponent(timezone)}`;
+    }
+
+    throw error;
+  }
+
+  const { id } = dataExport;
+  const startedAt = Date.now();
+  let networkErrors = 0;
+
+  while (dataExport.status === 'IN_PROGRESS') {
+    if (Date.now() - startedAt > EXPORT_MAX_WAIT_MS) {
+      throw { kind: 'rejected', status: 504, message: 'The patient data export took too long' } satisfies ApiError;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, EXPORT_POLL_INTERVAL_MS));
+
+    try {
+      dataExport = await dispatch(
+        patientDataApi.endpoints.getPatientDataExport.initiate(id, { subscribe: false, forceRefetch: true }),
+      ).unwrap();
+
+      networkErrors = 0;
+    } catch (error) {
+      networkErrors += 1;
+
+      if (!isApiError(error) || error.kind !== 'network' || networkErrors >= EXPORT_MAX_NETWORK_ERRORS) {
+        throw error;
+      }
+    }
+  }
+
+  if (dataExport.status === 'FAILED') {
+    throw { kind: 'rejected', status: 500, message: 'The patient data export failed' } satisfies ApiError;
+  }
+
+  return `/patient/data-export/${id}/download`;
+}
+
 // Resolves where the zip was saved, so the screen can say where to find it, or undefined when the user cancels
 // choosing a folder (only asked on Android 9 and older). A failed download rejects with its `ApiError`; a failed
 // save is thrown.
 export const downloadPatientData = createAppAsyncThunk<DownloadPlace | undefined, void, RejectsWithApiError>(
   'patient/downloadData',
-  async (_, { getState, rejectWithValue }) => {
+  async (_, { dispatch, getState, rejectWithValue }) => {
     const { baseUrl } = getApiRequest('patient', getState());
 
     if (!baseUrl) {
@@ -66,14 +126,16 @@ export const downloadPatientData = createAppAsyncThunk<DownloadPlace | undefined
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     try {
+      const path = await preparePatientData(dispatch, timezone);
+
       await downloadFromPatientApi(
         getState,
-        `${baseUrl}/patient/profile/export?timezone=${encodeURIComponent(timezone)}`,
+        `${baseUrl}${path}`,
         `${downloadTimestamp()}_patient_data.zip`,
         destination,
       );
     } catch (error) {
-      const apiError = downloadApiError(error);
+      const apiError = isApiError(error) ? error : downloadApiError(error);
 
       if (apiError) return rejectWithValue(apiError);
       throw error;

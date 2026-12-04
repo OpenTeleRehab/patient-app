@@ -117,7 +117,9 @@ export const downloadTo = (
 ) =>
   saveThroughCache(fileName, destination, async (copy) => {
     try {
-      await File.downloadFileAsync(url, copy, { headers, idempotent: true });
+      // Not `File.downloadFileAsync`: on Android it gives up after 10 s without data, and the server sends nothing until
+      // a treatment plan's PDF is ready. A task waits 60 s. Foreground, as iOS would otherwise use a background session.
+      await File.createDownloadTask(url, copy, { headers, sessionType: 'foreground' }).downloadAsync();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
 
