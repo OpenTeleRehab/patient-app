@@ -3,6 +3,7 @@
 #import <CallKit/CallKit.h>
 #import <PushKit/PushKit.h>
 #import <RNCallKeep/RNCallKeep.h>
+#import <UIKit/UIKit.h>
 
 static NSString *const kVideoCallStarted = @"jitsi_call_video_started";
 
@@ -79,21 +80,59 @@ static const int kEndReasonUnanswered = 3;
   }
 }
 
-// iOS ends the app, and stops delivering VoIP pushes to it, if a push isn't reported as a CallKit call before
-// `completion` runs. So every push is shown at once, whatever it holds; JavaScript then takes the call over from
-// CallKeep's `didDisplayIncomingCall` (the payload is passed on) and ends it if it shouldn't ring (busy, already
-// rung, not a call start).
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 260400
+// iOS 26.4 and later call this one instead of the one below, and say when a push needn't be shown on the CallKit
+// screen. `mustReport` is also NO during a call or for a late push, so the app has to be open too. Never skip CallKit
+// when it's YES: iOS would end the app.
+- (void)pushRegistry:(PKPushRegistry *)registry
+    didReceiveIncomingVoIPPushWithPayload:(PKPushPayload *)payload
+                                 metadata:(PKVoIPPushMetadata *)metadata
+                    withCompletionHandler:(void (^)(void))completion API_AVAILABLE(ios(26.4))
+{
+  if (!metadata.mustReport && self.onForegroundCall != nil &&
+      UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
+    self.onForegroundCall([self callPayload:payload]);
+    completion();
+    return;
+  }
+
+  [self reportCall:payload withCompletionHandler:completion];
+}
+#endif
+
+// Before iOS 26.4, also with the app open: iOS ends the app, and stops delivering VoIP pushes to it, if a push isn't
+// reported as a CallKit call
 - (void)pushRegistry:(PKPushRegistry *)registry
     didReceiveIncomingPushWithPayload:(PKPushPayload *)payload
                               forType:(PKPushType)type
                 withCompletionHandler:(void (^)(void))completion
 {
-  NSDictionary *data = payload.dictionaryPayload;
-  NSString *(^text)(NSString *) = ^NSString *(NSString *key) {
-    id value = data[key];
-    return [value isKindOfClass:[NSString class]] ? value : @"";
-  };
-  NSString *title = text(@"title");
+  [self reportCall:payload withCompletionHandler:completion];
+}
+
+#pragma mark - Private
+
+- (NSDictionary<NSString *, NSString *> *)callPayload:(PKPushPayload *)payload
+{
+  NSMutableDictionary<NSString *, NSString *> *call = [NSMutableDictionary new];
+
+  // `call_token`: a token for the call's room only, so a call answered on the lock screen can be joined without the
+  // PIN (`joinWithPushToken`); empty from servers without it
+  for (NSString *key in @[ @"_id", @"rid", @"title", @"body", @"call_token" ]) {
+    id value = payload.dictionaryPayload[key];
+    call[key] = [value isKindOfClass:[NSString class]] ? value : @"";
+  }
+
+  return call;
+}
+
+// Shown at once, whatever the push holds; JavaScript then takes the call over from CallKeep's
+// `didDisplayIncomingCall` (the payload is passed on) and ends it if it shouldn't ring (busy, already rung, not a
+// call start)
+- (void)reportCall:(PKPushPayload *)payload withCompletionHandler:(void (^)(void))completion
+{
+  NSDictionary<NSString *, NSString *> *call = [self callPayload:payload];
+  NSString *title = call[@"title"];
   NSString *callerName = title.length > 0 ? title : @"OpenTeleRehab";
   // Lowercase, as CallKeep's answer and end events give it
   NSString *uuid = [[NSUUID UUID].UUIDString lowercaseString];
@@ -102,30 +141,20 @@ static const int kEndReasonUnanswered = 3;
   [RNCallKeep reportNewIncomingCall:uuid
                              handle:callerName
                          handleType:@"generic"
-                           hasVideo:[text(@"body") isEqualToString:kVideoCallStarted]
+                           hasVideo:[call[@"body"] isEqualToString:kVideoCallStarted]
                 localizedCallerName:callerName
                     supportsHolding:NO
                        supportsDTMF:NO
                    supportsGrouping:NO
                  supportsUngrouping:NO
                         fromPushKit:YES
-                            payload:@{
-                              @"_id" : text(@"_id"),
-                              @"rid" : text(@"rid"),
-                              @"title" : title,
-                              @"body" : text(@"body"),
-                              // A token for the call's room only, so a call answered on the lock screen can be
-                              // joined without the PIN (`joinWithPushToken`); empty from servers without it
-                              @"call_token" : text(@"call_token"),
-                            }
+                            payload:call
               withCompletionHandler:completion];
 
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kRingTimeout * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
     [self endIfUnanswered:uuid];
   });
 }
-
-#pragma mark - Private
 
 // CallKeep's provider must exist, with its delegate (which sends the answer and end events to JavaScript), before a
 // call is reported. Launched by a push, JavaScript hasn't set it up yet, and on a phone that has never signed in
