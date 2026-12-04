@@ -277,7 +277,7 @@ The `patients` tab is the old app's Patient screen. It shows New patient (`Creat
 - **`PatientCard`** (`src/components/patients/patient-card.tsx`), a white bordered card, shows:
   - "Last First" and the birth date with the age.
   - The treatment status badge on the right: ongoing / planned / finished, with an activity icon (`directions-run`) saying it's about the treatment plan. It's taken from the ongoing plan, else the upcoming one, else the last one (`currentTreatmentPlan` / `treatmentStatus` in `src/utils/patient.ts`).
-  - The referral status (`ReferralStatusBadge`, also on the patient detail). The server's `invited` shows as `phc.patient.referral_status.pending`.
+  - The referral status (`ReferralStatusBadge`, also on the patient detail). Its label comes from `referralKey`, also in the filter, so both say the same (`invited` shows as `phc.patient.referral_status.invited`, not the old app's `.pending`).
   - A row of indicators: the activities-done bar (`completed_percent`), pain reports over the threshold (`total_pain_threshold`), unread messages (the chat room whose `rid` contains the patient's `chat_user_id`; it opens that chat), and appointments to answer (`invited_appointment_count + unread_appointment_count`; it opens the Appointments tab).
   - The indicators sit under a line, which is only drawn when there's something to show (`PatientIndicators` takes the row's `style`).
   - The offline sync state (`common.sync_pending` / `sync_duplicate` / `sync_success`), with an icon, in a grey strip at the bottom.
