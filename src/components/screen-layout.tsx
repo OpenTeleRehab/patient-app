@@ -19,13 +19,15 @@ type ScreenLayoutProps = PropsWithChildren<{
   header: ReactNode;
   centered?: boolean;
   footer?: ReactNode;
+  // For screens that step through pages of content: a change starts the new page at its top
+  scrollToTopKey?: number;
 }>;
 
 const FOCUS_MARGIN = Spacing.four;
 
 // The keyboard is handled by its height, not KeyboardAvoidingView: Android apps are edge-to-edge, so the window no
 // longer shrinks for it, and KeyboardAvoidingView's position maths left the end of long forms under it.
-export function ScreenLayout({ header, centered, footer, children }: ScreenLayoutProps) {
+export function ScreenLayout({ header, centered, footer, scrollToTopKey, children }: ScreenLayoutProps) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
@@ -36,6 +38,10 @@ export function ScreenLayout({ header, centered, footer, children }: ScreenLayou
   const scrollY = useRef(0);
   const viewportHeight = useRef(0);
   const hasFooter = !!footer;
+
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [scrollToTopKey]);
 
   useEffect(() => {
     if (!keyboardOverlap) {
