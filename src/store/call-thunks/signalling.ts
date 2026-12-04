@@ -38,6 +38,7 @@ import { CALL_STATUS, type ChatMessage, isCallStart, isMissedCall, type RocketCh
 import { canJoinAnswer, isAnswerCalledOff } from '@/utils/call-answer';
 import { type CallStatusMessage, isEndedByCaller } from '@/utils/call-end';
 import { type CallStartDecision, decideCallStart, isCallOver } from '@/utils/call-start';
+import type { VoipCall } from '@/utils/voip-call';
 
 import {
   connectCall,
@@ -170,6 +171,54 @@ export const handleCallStart = createAppAsyncThunk(
     }
 
     return decision;
+  },
+);
+
+// iOS: a call push that came with the app open, not shown on the CallKit screen. The chat stream usually brings the
+// call too, and whichever is first rings it; the push also rings it while the chat is reconnecting.
+export const ringPushedCall = createAppAsyncThunk(
+  'call/ringPushed',
+  async (pushed: VoipCall, { dispatch, getState }) => {
+    const { messageId, rid, isVideo, peerName } = pushed;
+    const decision = await dispatch(handleCallStart({ _id: messageId, rid })).unwrap();
+
+    if (decision !== 'ring') {
+      return;
+    }
+
+    // A room new since the rooms last loaded: its caller, whose id names the call's room, is only known from the list
+    if (!otherUserOf(getState(), rid)) {
+      await dispatch(loadChatRooms());
+    }
+
+    const state = getState();
+
+    // Rung from the chat stream meanwhile, or another call came first
+    if (rungCallIds.has(messageId) || selectCall(state) || selectPendingCallAction(state)) {
+      return;
+    }
+
+    const callerId = otherUserOf(state, rid);
+
+    // Left the app meanwhile, or the caller is still unknown: better on the system call screen than not at all
+    if (!callerId || AppState.currentState !== 'active') {
+      // Not awaited: it settles once answered, declined or given up
+      showSystemCall(pushed);
+      return;
+    }
+
+    rungCallIds.add(messageId);
+    dispatch(
+      ringIncoming({
+        direction: 'incoming',
+        phase: 'incoming',
+        messageId,
+        rid,
+        roomId: callerId,
+        peerName: selectChatRoom(state, rid)?.name || peerName,
+        isVideo,
+      }),
+    );
   },
 );
 

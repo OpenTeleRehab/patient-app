@@ -268,10 +268,42 @@ index d542691..78d1826 100644
                  }
          );
 diff --git a/node_modules/react-native-twilio-video-webrtc/ios/RCTTWVideoModule.m b/node_modules/react-native-twilio-video-webrtc/ios/RCTTWVideoModule.m
-index 2311f6c..edef087 100644
+index 2311f6c..f6f7371 100644
 --- a/node_modules/react-native-twilio-video-webrtc/ios/RCTTWVideoModule.m
 +++ b/node_modules/react-native-twilio-video-webrtc/ios/RCTTWVideoModule.m
-@@ -421,7 +421,7 @@ RCT_EXPORT_METHOD(getStats) {
+@@ -61,6 +61,22 @@
+ }
+ 
+ 
++// Twilio's default tracker reads -[UIApplication statusBarOrientation], which is unknown on iOS 27 in an app with the
++// scene life cycle: every frame was then tagged as landscape, turned for us and for the others. The call screen is
++// portrait only, and a call answered on the lock screen may start the camera source before there is a scene to ask.
++@interface RCTTWPortraitTracker : NSObject <TVICameraSourceOrientationTracker>
++@end
++
++@implementation RCTTWPortraitTracker
++
++@synthesize delegate = _delegate;
++
++- (AVCaptureVideoOrientation)orientation {
++  return AVCaptureVideoOrientationPortrait;
++}
++
++@end
++
+ @interface RCTTWVideoModule () <TVIRemoteDataTrackDelegate, TVIRemoteParticipantDelegate, TVIRoomDelegate, TVICameraSourceDelegate, TVILocalParticipantDelegate, TVIAppScreenSourceDelegate>
+ 
+ @property (strong, nonatomic) TVICameraSource *camera;
+@@ -167,7 +183,7 @@ - (void)addParticipantView:(TVIVideoView *)view sid:(NSString *)sid trackSid:(NS
+ 
+ RCT_EXPORT_METHOD(startLocalVideo) {
+   TVICameraSourceOptions *options = [TVICameraSourceOptions optionsWithBlock:^(TVICameraSourceOptionsBuilder * _Nonnull builder) {
+-
++    builder.orientationTracker = [RCTTWPortraitTracker new];
+   }];
+   self.camera = [[TVICameraSource alloc] initWithOptions:options delegate:self];
+   if (self.camera == nil) {
+@@ -421,7 +437,7 @@ -(NSMutableDictionary*)convertLocalVideoTrackStats:(TVILocalVideoTrackStats *)st
    }
  }
  

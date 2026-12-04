@@ -7,5 +7,6 @@ export {
   handleCallStart,
   handOverRingingCall,
   joinWithPushToken,
+  ringPushedCall,
   ringWaitingCall,
 } from './signalling';
