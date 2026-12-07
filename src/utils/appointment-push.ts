@@ -1,9 +1,10 @@
 import { formatUtcDateTime } from '@/store/api/date-params';
-import type { AppointmentStatus, PushedAppointment } from '@/types/appointment';
+import type { AppointmentRef, AppointmentStatus, PushedAppointment } from '@/types/appointment';
 import { fromUtc } from '@/utils/date';
 
 // FCM data values are strings; the dates are UTC `YYYY-MM-DD HH:mm:ss`. The ids and statuses come from the patient
-// service's pushes; older servers send only the title and dates.
+// service's pushes; the therapist service's (between health workers) have only `appointment_id`, and older servers
+// send only the title and dates.
 export type AppointmentPushData = {
   title?: string;
   start_date?: string;
@@ -32,6 +33,17 @@ const utcDateTime = (value: string | undefined) => {
 
   return date && !Number.isNaN(date.getTime()) ? formatUtcDateTime(date) : undefined;
 };
+
+// The appointment tapping the notification opens; undefined for a cancelled one, which is no longer listed
+export function appointmentRefFromPush(data: AppointmentPushData): AppointmentRef | undefined {
+  const id = positiveId(data.appointment_id);
+
+  if (!id || data.therapist_status === 'cancelled' || data.patient_status === 'cancelled') {
+    return undefined;
+  }
+
+  return { kind: positiveId(data.patient_id) ? 'patient' : 'worker', id };
+}
 
 // Undefined when the push doesn't say enough to update the saved appointment
 export function appointmentFromPush(data: AppointmentPushData): PushedAppointment | undefined {

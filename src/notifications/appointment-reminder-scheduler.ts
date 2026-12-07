@@ -104,7 +104,12 @@ const rebuild = latestRun(async (state: RootState) => {
           content: {
             title: `${i18n.t('appointment.appointment_with')} ${provider}`.trim(),
             body: `${formatClockTime(new Date(startsAt))} - ${formatClockTime(fromUtc(appointment.end_date))}`,
-            data: { type: APPOINTMENT_NOTIFICATION, startsAt },
+            data: {
+              type: APPOINTMENT_NOTIFICATION,
+              startsAt,
+              appointmentId: appointment.id,
+              appointmentKind: 'patient',
+            },
           },
           trigger: immediately
             ? immediate

@@ -19,7 +19,7 @@ export default function MainLayout() {
         <Stack.Screen name="activities/material/[id]" options={{ title: t('tab.activities') }} />
         <Stack.Screen name="activities/questionnaire/[id]" options={{ title: t('tab.activities') }} />
         <Stack.Screen name="activities/goal/[id]" options={{ title: t('tab.activities') }} />
-        <Stack.Screen name="appointments/[id]" options={{ title: t('appointment') }} />
+        <Stack.Screen dangerouslySingular name="appointments/[id]" options={{ title: t('appointment') }} />
         <Stack.Screen name="appointments/request" options={{ title: t('appointment.request_appointment') }} />
       </Stack.Protected>
 
@@ -33,7 +33,7 @@ export default function MainLayout() {
         <Stack.Screen name="phc-appointments/form" options={{ title: t('phc.appointment.create') }} />
       </Stack.Protected>
 
-      <Stack.Screen name="chat/[roomId]" options={{ title: t('tab.messages') }} />
+      <Stack.Screen dangerouslySingular name="chat/[roomId]" options={{ title: t('tab.messages') }} />
       <Stack.Screen name="profile/index" options={{ title: t('preferences') }} />
       <Stack.Screen name="profile/edit" options={{ title: t('edit.profile.title') }} />
       <Stack.Screen name="profile/change-password" options={{ title: t('password.change') }} />

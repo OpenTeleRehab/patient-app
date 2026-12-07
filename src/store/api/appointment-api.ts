@@ -1,4 +1,4 @@
-import type { AppDispatch } from '@/store';
+import type { AppDispatch, RootState } from '@/store';
 import { api } from '@/store/api';
 import type { ApiResponse } from '@/store/api/base-query';
 import { formatUtcDateTime } from '@/store/api/date-params';
@@ -111,6 +111,42 @@ export const refreshAppointmentList = async (dispatch: AppDispatch) => {
   await dispatch(
     appointmentApi.endpoints.getAppointments.initiate({ page: 1 }, { subscribe: false, forceRefetch: true }),
   );
+};
+
+// At most this many pages are asked for (with 10 a page): only upcoming appointments are listed
+const MAX_FIND_PAGES = 50;
+
+// For one opened from a notification that isn't in the loaded list: there's no endpoint for a single appointment, so
+// the list is loaded again and then its next pages, until it's there. Each next page follows the list as it is then: a
+// reload meanwhile (a push, a return to the app) starts it again from page 1, and a page after it would be ignored.
+export const findAppointment = (id: number) => async (dispatch: AppDispatch, getState: () => RootState) => {
+  await refreshAppointmentList(dispatch);
+
+  for (let step = 0; step < MAX_FIND_PAGES; step += 1) {
+    await dispatch(appointmentApi.util.getRunningQueryThunk('getAppointments', undefined));
+    const loaded = appointmentApi.endpoints.getAppointments.select(undefined)(getState()).data;
+
+    if (!loaded || loaded.appointments.some((appointment) => appointment.id === id)) {
+      return;
+    }
+
+    const { current_page, last_page } = loaded.info;
+
+    if (current_page >= last_page) {
+      return;
+    }
+
+    const { isError } = await dispatch(
+      appointmentApi.endpoints.getAppointments.initiate(
+        { page: current_page + 1 },
+        { subscribe: false, forceRefetch: true },
+      ),
+    );
+
+    if (isError) {
+      return;
+    }
+  }
 };
 
 export const {

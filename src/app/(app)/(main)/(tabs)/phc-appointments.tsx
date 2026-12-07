@@ -1,7 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query/react';
 import { Button, Icon, Text, useTheme } from '@rneui/themed';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, SectionList, View } from 'react-native';
 
@@ -12,6 +12,7 @@ import { PhcAppointmentCard } from '@/components/phc-appointment-card';
 import { TabSwitcher } from '@/components/tab-switcher';
 import { FontWeight, Spacing } from '@/constants/theme';
 import { getApiErrorMessage } from '@/errors/api-error-message';
+import { useScrollToSectionItem } from '@/hooks/use-scroll-to-section-item';
 import { routes } from '@/navigation/routes';
 import { useCanSync } from '@/session/use-session';
 import { formatUtcDate, formatUtcDateTime } from '@/store/api/date-params';
@@ -23,13 +24,21 @@ import {
 } from '@/store/api/phc-appointment-api';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { selectLanguages } from '@/store/language-slice';
-import { phcAppointmentFiltersChanged, selectPhcAppointmentFilters } from '@/store/phc-appointment-slice';
+import {
+  phcAppointmentFiltersChanged,
+  phcAppointmentTargetCleared,
+  selectPhcAppointmentFilters,
+  selectPhcAppointmentTarget,
+} from '@/store/phc-appointment-slice';
 import { selectLanguageId } from '@/store/translation-slice';
 import { makeStyles } from '@/theme/make-styles';
+import { toast } from '@/toast';
 import { fromUtc } from '@/utils/date';
 import { type PhcAppointmentItem, sortByStart } from '@/utils/phc-appointment';
 
 type Tab = 'appointments' | 'requests';
+
+type Section = { title: string; data: PhcAppointmentItem[] };
 
 const itemKey = (item: PhcAppointmentItem) => `${item.kind}-${item.appointment.id}`;
 
@@ -42,7 +51,15 @@ export default function PhcAppointmentsScreen() {
   const styles = useStyles();
   const { theme } = useTheme();
   const locale = useAppSelector(selectLanguages).find((language) => language.id === languageId)?.code;
+  const target = useAppSelector(selectPhcAppointmentTarget);
   const [tab, setTab] = useState<Tab>('appointments');
+  // The target the lists were checked for, once, so answering it or choosing the other tab doesn't switch again. Null
+  // at first, as a notification may set the target before this tab is first shown.
+  const [shownTarget, setShownTarget] = useState<typeof target>(null);
+  // The target screen readers were taken to, once
+  const [focusedTarget, setFocusedTarget] = useState<typeof target>(null);
+  // The target neither list has (over, or removed since), said once
+  const [missingTarget, setMissingTarget] = useState<typeof target>(null);
   const [isRefreshing, setRefreshing] = useState(false);
   const withPatients = useGetPatientAppointmentsQuery(canSync ? filters : skipToken);
   const withWorkers = useGetWorkerAppointmentsQuery(canSync ? filters : skipToken);
@@ -76,7 +93,7 @@ export default function PhcAppointmentsScreen() {
   }, [withPatients.data, withWorkers.data]);
 
   const sections = useMemo(() => {
-    const byMonth = new Map<string, { title: string; data: PhcAppointmentItem[] }>();
+    const byMonth = new Map<string, Section>();
 
     for (const item of lists[tab]) {
       const start = fromUtc(item.appointment.start_date);
@@ -94,6 +111,54 @@ export default function PhcAppointmentsScreen() {
 
   const isLoading = withPatients.isLoading || withWorkers.isLoading;
   const isFetching = withPatients.isFetching || withWorkers.isFetching;
+
+  const isTarget = (item: PhcAppointmentItem) => item.kind === target?.kind && item.appointment.id === target.id;
+
+  // Only from lists requested since the tap: an older copy may have it in the other list
+  const isAfterTap = (query: { isFetching: boolean; startedTimeStamp?: number }) =>
+    !!target && !query.isFetching && (query.startedTimeStamp ?? 0) >= target.at;
+
+  if (target !== shownTarget && (!target || (isAfterTap(withPatients) && isAfterTap(withWorkers)))) {
+    const targetTab = lists.requests.some(isTarget)
+      ? 'requests'
+      : lists.appointments.some(isTarget)
+        ? 'appointments'
+        : undefined;
+
+    setShownTarget(target);
+
+    if (targetTab) {
+      setTab(targetTab);
+    } else if (target) {
+      setMissingTarget(target);
+    }
+  }
+
+  const sayMissing = useEffectEvent(() => toast.info(t('phc.appointment.no_appointment')));
+
+  useEffect(() => {
+    if (missingTarget) {
+      sayMissing();
+    }
+  }, [missingTarget]);
+
+  const isTargetShown = !!target && target === shownTarget;
+  const targetSection = isTargetShown ? sections.findIndex((section) => section.data.some(isTarget)) : -1;
+  const { list, onScrollToIndexFailed } = useScrollToSectionItem<PhcAppointmentItem, Section>(
+    targetSection >= 0
+      ? { key: target, sectionIndex: targetSection, itemIndex: sections[targetSection].data.findIndex(isTarget) }
+      : undefined,
+  );
+
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        dispatch(phcAppointmentTargetCleared());
+      },
+      [dispatch],
+    ),
+  );
+
   // Either list missing would leave appointments out without a word, so a failure of one is shown too
   const error = withPatients.error ?? withWorkers.error;
   const errorMessage = error && 'kind' in error ? getApiErrorMessage(error) : error ? t('error.message.generic') : '';
@@ -201,6 +266,7 @@ export default function PhcAppointmentsScreen() {
       <SectionList
         // A new list per tab, so the other one opens at its top rather than where this one was scrolled to
         key={tab}
+        ref={list}
         contentContainerStyle={styles.content}
         keyExtractor={itemKey}
         ListEmptyComponent={emptyState}
@@ -217,7 +283,12 @@ export default function PhcAppointmentsScreen() {
         refreshControl={<RefreshControl enabled={canSync} refreshing={isRefreshing} onRefresh={reload} />}
         renderItem={({ item }) => (
           <View style={styles.item}>
-            <PhcAppointmentCard item={item} />
+            <PhcAppointmentCard
+              highlighted={targetSection >= 0 && isTarget(item)}
+              item={item}
+              shouldFocus={targetSection >= 0 && isTarget(item) && focusedTarget !== target}
+              onFocused={() => setFocusedTarget(target)}
+            />
           </View>
         )}
         renderSectionHeader={({ section }) => (
@@ -227,6 +298,7 @@ export default function PhcAppointmentsScreen() {
         )}
         sections={sections}
         stickySectionHeadersEnabled={false}
+        onScrollToIndexFailed={onScrollToIndexFailed}
       />
     </View>
   );

@@ -24,6 +24,10 @@ export type PushedAppointment = Pick<
   'id' | 'therapist_id' | 'patient_id' | 'start_date' | 'end_date' | 'therapist_status' | 'patient_status'
 >;
 
+// `patient`: between a patient and a health worker or therapist; `worker`: between two of those. They're on different
+// services, so their ids overlap.
+export type AppointmentRef = { kind: 'patient' | 'worker'; id: number };
+
 export type AppointmentPages = {
   appointments: Appointment[];
   info: PageInfo;

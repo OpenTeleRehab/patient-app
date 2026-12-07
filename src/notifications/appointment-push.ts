@@ -15,7 +15,7 @@ import { appointmentPushed } from '@/store/appointment-slice';
 import { waitForRehydration } from '@/store/rehydration';
 import { selectHasAccessToken, selectIsHealthWorker } from '@/store/session-slice';
 import { selectProfile } from '@/store/user-slice';
-import { appointmentFromPush, type AppointmentPushData } from '@/utils/appointment-push';
+import { appointmentFromPush, type AppointmentPushData, appointmentRefFromPush } from '@/utils/appointment-push';
 import { isAcceptedByBoth } from '@/utils/appointment-reminders';
 import { formatClockTime, formatDate, fromUtc } from '@/utils/date';
 
@@ -30,7 +30,10 @@ const dateTime = (utc: string) => {
   return `${formatDate(date)} ${formatClockTime(date)}`;
 };
 
-export async function showAppointmentPushNotification({ title, start_date, end_date }: AppointmentPushData) {
+export async function showAppointmentPushNotification(push: AppointmentPushData) {
+  const { title, start_date, end_date } = push;
+  const appointment = appointmentRefFromPush(push);
+
   try {
     const Notifications = await loadNotifications();
 
@@ -43,7 +46,10 @@ export async function showAppointmentPushNotification({ title, start_date, end_d
       content: {
         title,
         body: start_date && end_date ? `${dateTime(start_date)} - ${dateTime(end_date)}` : '',
-        data: { type: APPOINTMENT_NOTIFICATION },
+        data: {
+          type: APPOINTMENT_NOTIFICATION,
+          ...(appointment && { appointmentId: appointment.id, appointmentKind: appointment.kind }),
+        },
       },
       trigger: Platform.OS === 'android' ? { channelId: DEFAULT_NOTIFICATION_CHANNEL } : null,
     });
