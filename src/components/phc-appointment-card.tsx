@@ -1,7 +1,8 @@
 import { Button, type Colors, Icon, Text, useTheme } from '@rneui/themed';
 import { router } from 'expo-router';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, type HostInstance, Platform, StyleSheet, View } from 'react-native';
 
 import { actionButtonProps } from '@/components/appointment-card';
 import { FontWeight, Spacing } from '@/constants/theme';
@@ -42,11 +43,25 @@ const statusChipColors = (colors: Colors) => ({
   accepted: { color: colors.white, tint: colors.primary },
 });
 
+// After the list has scrolled to the card: screen readers can't focus one off screen
+const FOCUS_DELAY = 800;
+
 type PhcAppointmentCardProps = {
   item: PhcAppointmentItem;
+  // The one a tapped notification is about: outlined
+  highlighted?: boolean;
+  // Focused for screen readers when shown, until `onFocused`: the list redraws cards scrolled back into view, which
+  // must not take the focus again
+  shouldFocus?: boolean;
+  onFocused?: () => void;
 };
 
-export function PhcAppointmentCard({ item }: PhcAppointmentCardProps) {
+export function PhcAppointmentCard({
+  item,
+  highlighted = false,
+  shouldFocus = false,
+  onFocused,
+}: PhcAppointmentCardProps) {
   const { t } = useTranslation();
   const canSync = useCanSync();
   const styles = useStyles();
@@ -55,6 +70,23 @@ export function PhcAppointmentCard({ item }: PhcAppointmentCardProps) {
   const languageId = useAppSelector(selectLanguageId);
   const locale = useAppSelector(selectLanguages).find((language) => language.id === languageId)?.code;
   const { accept, decline, cancel } = usePhcAppointmentActions();
+  const summary = useRef<HostInstance>(null);
+  const focused = useEffectEvent(() => onFocused?.());
+
+  useEffect(() => {
+    if (!shouldFocus) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      if (summary.current) {
+        AccessibilityInfo.sendAccessibilityEvent(summary.current, 'focus');
+        focused();
+      }
+    }, FOCUS_DELAY);
+
+    return () => clearTimeout(timer);
+  }, [shouldFocus]);
 
   const { appointment } = item;
   const start = fromUtc(appointment.start_date);
@@ -93,7 +125,7 @@ export function PhcAppointmentCard({ item }: PhcAppointmentCardProps) {
       </View>
       <View style={styles.details}>
         {/* Read as one element; the buttons below stay separate */}
-        <View accessible accessibilityLabel={cardLabel} style={styles.summary}>
+        <View ref={summary} accessible accessibilityLabel={cardLabel} style={styles.summary}>
           <Text style={[styles.time, cancelled]}>
             {time(start)} - {time(end)}
           </Text>
@@ -168,6 +200,8 @@ export function PhcAppointmentCard({ item }: PhcAppointmentCardProps) {
           </View>
         ) : null}
       </View>
+      {/* Over the card rather than a wider border, which moved its content and changed its height */}
+      {highlighted ? <View style={styles.highlight} /> : null}
     </View>
   );
 }
@@ -181,6 +215,18 @@ const useStyles = makeStyles((theme) => ({
     flexDirection: 'row',
     gap: Spacing.two + Spacing.one,
     padding: Spacing.two + Spacing.one,
+  },
+  highlight: {
+    borderColor: theme.colors.primary,
+    borderRadius: 12,
+    borderWidth: 2,
+    // Over the card's own hairline border, which is outside the box absolute children are placed in
+    bottom: -StyleSheet.hairlineWidth,
+    left: -StyleSheet.hairlineWidth,
+    pointerEvents: 'none',
+    position: 'absolute',
+    right: -StyleSheet.hairlineWidth,
+    top: -StyleSheet.hairlineWidth,
   },
   date: {
     alignItems: 'center',

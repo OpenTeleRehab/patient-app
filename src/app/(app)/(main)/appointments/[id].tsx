@@ -1,12 +1,12 @@
 import { Button, Text, useTheme } from '@rneui/themed';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { Stack } from '@/components/layout';
 import { MainScreen } from '@/components/main-screen';
 import { FontWeight, Spacing } from '@/constants/theme';
-import { useAppointment } from '@/hooks/use-appointment';
+import { useFindAppointment } from '@/hooks/use-appointment';
 import { useAppointmentActions } from '@/hooks/use-appointment-actions';
 import { routes } from '@/navigation/routes';
 import { useCanSync } from '@/session/use-session';
@@ -24,7 +24,7 @@ export default function AppointmentDetailScreen() {
   const { theme } = useTheme();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id: string }>();
-  const appointment = useAppointment(Number(params.id));
+  const { appointment, isSearching } = useFindAppointment(Number(params.id));
   const canSync = useCanSync();
   const { accept, decline, cancel } = useAppointmentActions();
   const languageId = useAppSelector(selectLanguageId);
@@ -35,7 +35,11 @@ export default function AppointmentDetailScreen() {
   if (!appointment) {
     return (
       <MainScreen title={t('appointment')} onBack={() => router.back()}>
-        <Text style={styles.missing}>{t('appointment.no_appointment')}</Text>
+        {isSearching ? (
+          <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.colors.primary} size="large" />
+        ) : (
+          <Text style={styles.missing}>{t('appointment.no_appointment')}</Text>
+        )}
       </MainScreen>
     );
   }

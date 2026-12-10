@@ -32,6 +32,7 @@ import { EmptyState } from '@/components/empty-state';
 import { HeaderBar } from '@/components/header-bar';
 import { Spacing } from '@/constants/theme';
 import { reportError } from '@/errors/report-error';
+import { useFindChatRoom } from '@/hooks/use-find-chat-room';
 import { useLoading } from '@/hooks/use-loading';
 import { dismissMissedCallNotifications } from '@/notifications/missed-call';
 import {
@@ -91,6 +92,7 @@ export default function ChatScreen() {
   const [isFocused, setIsFocused] = useState(false);
   const ownUserId = auth?.userId ?? profile?.chat_user_id;
   const isLoggedIn = !!auth;
+  const isFindingRoom = useFindChatRoom(roomId) && !isServerDown;
 
   useFocusEffect(
     useCallback(() => {
@@ -159,7 +161,13 @@ export default function ChatScreen() {
       <View style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
         <HeaderBar onBack={() => router.back()} />
-        <EmptyState icon="chat-bubble-outline" title={t('chat_message.no_conversation')} />
+        {isFindingRoom ? (
+          <View style={styles.finding}>
+            <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.colors.primary} size="large" />
+          </View>
+        ) : (
+          <EmptyState icon="chat-bubble-outline" title={t('chat_message.no_conversation')} />
+        )}
       </View>
     );
   }
@@ -359,6 +367,10 @@ const useStyles = makeStyles((theme) => ({
   container: {
     backgroundColor: theme.colors.white,
     flex: 1,
+  },
+  finding: {
+    flex: 1,
+    justifyContent: 'center',
   },
   list: {
     backgroundColor: theme.colors.fieldBackground,

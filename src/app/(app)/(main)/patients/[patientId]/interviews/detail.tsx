@@ -1,4 +1,4 @@
-import { Button, Text } from '@rneui/themed';
+import { Button, Icon, Text, useTheme } from '@rneui/themed';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,19 +12,13 @@ import { FontWeight, Spacing } from '@/constants/theme';
 import { useAppSelector } from '@/store/hooks';
 import { selectScreeningQuestionnaires } from '@/store/screening-questionnaire-slice';
 import { makeStyles } from '@/theme/make-styles';
-import {
-  isQuestionVisible,
-  parseAnswers,
-  scoreAction,
-  sectionMaxScore,
-  sectionScore,
-  toAnswerMap,
-} from '@/utils/screening';
+import { isQuestionVisible, parseAnswers, scoreAction, sectionScore, toAnswerMap } from '@/utils/screening';
 
 // `answers`: the interview's answers as JSON, from the history or the interview just taken
 export default function InterviewDetailScreen() {
   const { t } = useTranslation();
   const styles = useStyles();
+  const { theme } = useTheme();
   const { questionnaireId, answers: answersParam } = useLocalSearchParams<{
     questionnaireId: string;
     answers: string;
@@ -42,9 +36,7 @@ export default function InterviewDetailScreen() {
     return <MainScreen title={t('phc.interview_detail')} onBack={() => router.back()} />;
   }
 
-  const score = sectionScore(section, answers);
-  const action = scoreAction(score, section.actions);
-  const scoreLabel = `${t('phc.interview_total_score', { total_score: score })} ${t('common.of_total_number', { number: sectionMaxScore(section) })}`;
+  const action = scoreAction(sectionScore(section, answers), section.actions);
   const progressLabel = (index: number) => `${index + 1} ${t('common.of_total_number', { number: sections.length })}`;
   const goTo = (index: number) => {
     setStep(index);
@@ -67,20 +59,28 @@ export default function InterviewDetailScreen() {
             <ScreeningQuestionView key={question.id} disabled question={question} value={answerMap[question.id]} />
           ))}
 
-        <Stack space="three" style={styles.summary}>
-          <Text accessibilityRole="header" style={styles.summaryTitle}>
-            {t('phc.interview_summary_information')}
-          </Text>
-          <View accessible style={styles.sectionCard}>
-            <Text style={styles.sectionCardTitle}>{section.title}</Text>
-            <Text style={styles.sectionCardScore}>{scoreLabel}</Text>
+        <View style={styles.summary}>
+          <View style={styles.summaryHeader}>
+            <Icon color={theme.colors.primary} name="summarize" size={20} type="material" />
+            <Text accessibilityRole="header" style={styles.summaryTitle}>
+              {t('phc.interview_summary_information')}
+            </Text>
           </View>
-          {!!action && (
-            <View style={styles.action}>
-              <Text style={styles.actionText}>{action}</Text>
+          <Stack space="three" style={styles.summaryBody}>
+            <View style={styles.sectionRow}>
+              <View style={styles.iconTile}>
+                <Icon color={theme.colors.primary} name="fact-check" size={22} type="material" />
+              </View>
+              <Text style={styles.sectionTitle}>{section.title}</Text>
             </View>
-          )}
-        </Stack>
+            {!!action && (
+              <View style={styles.action}>
+                <Icon color={theme.colors.primary} name="tips-and-updates" size={20} type="material" />
+                <Text style={styles.actionText}>{action}</Text>
+              </View>
+            )}
+          </Stack>
+        </View>
 
         {sections.length > 1 && (
           <View style={styles.pager}>
@@ -115,44 +115,77 @@ const useStyles = makeStyles((theme) => ({
     fontWeight: FontWeight.bold,
     textAlign: 'center',
   },
+  // Above the 16 px questions it groups
   section: {
     color: theme.colors.text,
+    fontSize: 18,
     fontWeight: FontWeight.bold,
   },
   summary: {
+    backgroundColor: theme.colors.white,
+    borderColor: theme.colors.inputBackground,
+    borderRadius: 12,
+    borderWidth: 1,
+    elevation: 1,
     marginTop: Spacing.four,
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOffset: { height: 1, width: 0 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+  },
+  summaryHeader: {
+    alignItems: 'center',
+    backgroundColor: '#E6F1FA',
+    flexDirection: 'row',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: 12,
   },
   summaryTitle: {
     color: theme.colors.text,
+    flexShrink: 1,
+    fontSize: 16,
     fontWeight: FontWeight.bold,
-    textAlign: 'center',
   },
-  sectionCard: {
+  summaryBody: {
+    padding: Spacing.three,
+  },
+  sectionRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+  },
+  iconTile: {
     alignItems: 'center',
     backgroundColor: '#E6F1FA',
     borderRadius: 10,
-    flexDirection: 'row',
-    gap: Spacing.three,
-    padding: Spacing.three,
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
   },
-  sectionCardTitle: {
+  sectionTitle: {
     color: theme.colors.text,
     flex: 1,
+    fontSize: 16,
+    fontWeight: FontWeight.semibold,
   },
-  // Capped, so a long translation or large text still leaves room for the title
-  sectionCardScore: {
-    color: theme.colors.text,
-    fontWeight: FontWeight.bold,
-    maxWidth: '60%',
-    textAlign: 'right',
-  },
+  // Dark text on a light tint rather than white on blue: about 11:1, readable at any size
   action: {
-    backgroundColor: theme.colors.primary,
-    borderRadius: 15,
-    padding: Spacing.three,
+    alignItems: 'flex-start',
+    backgroundColor: '#F2F8FD',
+    borderLeftColor: theme.colors.primary,
+    borderLeftWidth: 4,
+    borderRadius: 8,
+    flexDirection: 'row',
+    gap: Spacing.two,
+    padding: 12,
   },
   actionText: {
-    color: theme.colors.white,
+    color: theme.colors.text,
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 22,
   },
   pager: {
     alignItems: 'center',

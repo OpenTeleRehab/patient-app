@@ -233,6 +233,7 @@ const useStyles = makeStyles((theme) => ({
   },
   section: {
     color: theme.colors.text,
+    fontSize: 18,
     fontWeight: FontWeight.bold,
   },
   count: {
