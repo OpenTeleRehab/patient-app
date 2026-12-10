@@ -65,6 +65,8 @@ export function QuestionInput({ question, value, onChange, error, disabled, requ
   const { t } = useTranslation();
   const styles = useStyles();
   const fileBaseUrl = useAppSelector((state) => getApiRequest('admin', state).baseUrl);
+  // Read-only and unanswered: "Enter your answer" would read as a prompt
+  const placeholder = disabled ? undefined : t('activity.enter_your_answer');
 
   const toggle = (id: number) => {
     const selected = Array.isArray(value) ? value : [];
@@ -120,10 +122,11 @@ export function QuestionInput({ question, value, onChange, error, disabled, requ
           accessibilityLabel={question.title}
           disabled={disabled}
           errorMessage={error}
+          inputStyle={question.type === 'open-text' ? styles.textArea : undefined}
           keyboardType={question.type === 'open-number' ? 'numeric' : 'default'}
           maxLength={question.type === 'open-number' ? 15 : 255}
           multiline={question.type === 'open-text'}
-          placeholder={t('activity.enter_your_answer')}
+          placeholder={placeholder}
           value={typeof value === 'string' || typeof value === 'number' ? String(value) : ''}
           onChangeText={onChange}
         />
@@ -135,6 +138,12 @@ export function QuestionInput({ question, value, onChange, error, disabled, requ
 const useStyles = makeStyles((theme) => ({
   container: {
     gap: Spacing.three,
+  },
+  // Room for a few lines, written from the top rather than centred
+  textArea: {
+    minHeight: 88,
+    paddingVertical: Spacing.two,
+    textAlignVertical: 'top',
   },
   picture: {
     height: 200,

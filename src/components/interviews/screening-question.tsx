@@ -108,6 +108,8 @@ export function ScreeningQuestionView({ question, value, onChange, error, disabl
   const options = question.options ?? [];
   const selected = Array.isArray(value) ? (value as number[]) : [];
   const isTextInput = type === 'open-text' || type === 'open-number';
+  // Read-only and unanswered: "Enter your answer" would read as a prompt
+  const placeholder = disabled ? undefined : t('activity.enter_your_answer');
   // The asterisk is only seen; screen readers hear "required"
   const title = question.mandatory ? `${question.question_text}, ${t('common.required')}` : question.question_text;
   const change = (next: unknown) => onChange?.(next);
@@ -171,9 +173,10 @@ export function ScreeningQuestionView({ question, value, onChange, error, disabl
           accessibilityLabel={title}
           disabled={disabled}
           errorMessage={error}
+          inputStyle={type === 'open-text' ? styles.textArea : undefined}
           keyboardType={type === 'open-number' ? 'numeric' : 'default'}
           multiline={type === 'open-text'}
-          placeholder={t('activity.enter_your_answer')}
+          placeholder={placeholder}
           renderErrorMessage={!!error}
           value={typeof value === 'string' || typeof value === 'number' ? String(value) : ''}
           onChangeText={(text) => change(type === 'open-number' ? text.replace(/[^\d.]/g, '') : text)}
@@ -254,6 +257,11 @@ const useStyles = makeStyles((theme) => ({
   },
   choiceText: {
     flexShrink: 1,
+  },
+  textArea: {
+    minHeight: 88,
+    paddingVertical: Spacing.two,
+    textAlignVertical: 'top',
   },
   rating: {
     gap: Spacing.two,
