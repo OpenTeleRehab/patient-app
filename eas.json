@@ -5,7 +5,7 @@
   },
   "build": {
     "development": {
-      "node": "26.13.1",
+      "node": "26.15.0",
       "developmentClient": true,
       "distribution": "internal",
       "environment": "development",
@@ -17,7 +17,7 @@
       }
     },
     "preview": {
-      "node": "26.13.1",
+      "node": "26.15.0",
       "distribution": "internal",
       "environment": "preview",
       "env": {
@@ -35,7 +35,7 @@
       }
     },
     "production": {
-      "node": "26.13.1",
+      "node": "26.15.0",
       "distribution": "store",
       "environment": "production",
       "autoIncrement": false,

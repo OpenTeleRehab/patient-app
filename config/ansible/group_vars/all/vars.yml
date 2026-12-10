@@ -6,7 +6,7 @@ git_repos:                  'git@git.web-essentials.asia:hiv-tra-20/patient-app.
 
 stage:                      'latest'
 
-node_version:               '26.13.1'
+node_version:               '26.15.0'
 node_home:                  '/usr/local/n/versions/node/{{ node_version }}'
 
 # App version major.minor.patch (patch_release_version comes from the build job, as before). Builds are named

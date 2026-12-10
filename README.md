@@ -9,7 +9,7 @@ See [CLAUDE.md](CLAUDE.md) for the architecture, conventions and the rules that 
 # Requirements
 
 - [Git](https://git-scm.com/) version >= 2.0.0
-- [NodeJS](https://nodejs.org/en/download/package-manager/) version 26.13.1 (`.nvmrc`, also pinned in `eas.json` and the Ansible `node_version`; at least 24.12.0, required by the Firebase JS SDK)
+- [NodeJS](https://nodejs.org/en/download/package-manager/) version 26.15.0 (`.nvmrc`, also pinned in `eas.json` and the Ansible `node_version`; at least 24.12.0, required by the Firebase JS SDK)
 - [Yarn](https://classic.yarnpkg.com/en/docs/install) 1.x (the project uses `yarn.lock`)
 - JDK ([OpenJDK](https://openjdk.org/install/)) version >= 17, for Android builds
 - Android SDK, with the environment variables set

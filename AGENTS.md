@@ -10,7 +10,7 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 
 ## Commands
 
-The project uses Yarn 1 (`yarn.lock`) and Node 26.13 (`.nvmrc`: `nvm use`).
+The project uses Yarn 1 (`yarn.lock`) and Node 26.15 (`.nvmrc`: `nvm use`).
 
 ```bash
 npx expo install <package>  # ALWAYS use instead of yarn add — resolves SDK-compatible versions (`-- --dev` for dev dependencies)

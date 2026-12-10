@@ -10,7 +10,7 @@ Patient mobile app for the HIV/rehab platform by Web Essentials, being rebuilt f
 
 The previous bare React Native app (plain JS, RN 0.77 → partial 0.88 upgrade) is archived at `../archived/patient-app` (git remote `msf`: `git@git.web-essentials.asia:msf-otr-25/patient-app.git`; its `CLAUDE.md` describes it in detail). Port features from there; it is the reference for API endpoints, offline behaviour and the call flow. Its uncommitted upgrade work sits on its `rn-upgrade-0.88` branch.
 
-Node 26.13 is used (`.nvmrc`, `nvm use`; also pinned in `eas.json` and the Ansible `node_version`); at least 24.12, as the Firebase JS SDK refuses older Node.
+Node 26.15 is used (`.nvmrc`, `nvm use`; also pinned in `eas.json` and the Ansible `node_version`); at least 24.12, as the Firebase JS SDK refuses older Node.
 
 ## Commands
 
