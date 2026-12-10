@@ -71,3 +71,16 @@ export type WorkerAppointmentPayload = {
   note?: string | null;
   type?: string | null;
 };
+
+type PersonName = Pick<UserSummary, 'first_name' | 'last_name'>;
+
+// What the reminders need of a health worker's accepted appointments (`phcUpcoming`, persisted)
+export type SavedPatientAppointment = Pick<
+  PatientAppointment,
+  'id' | 'therapist_id' | 'patient_id' | 'start_date' | 'end_date' | 'therapist_status' | 'patient_status'
+> & { patient?: PersonName | null };
+
+export type SavedWorkerAppointment = Pick<
+  WorkerAppointment,
+  'id' | 'requester_id' | 'recipient_id' | 'start_date' | 'end_date' | 'requester_status' | 'recipient_status'
+> & { requester?: PersonName | null; recipient?: PersonName | null };

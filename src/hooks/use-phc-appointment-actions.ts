@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { alert, confirm } from '@/confirm';
 import { getErrorMessage, isRejectedByServer } from '@/errors/api-error-message';
+import { allowExactAppointmentReminders } from '@/notifications/appointment-reminder-scheduler';
 import {
   useAcceptWorkerAppointmentMutation,
   useDeclineWorkerAppointmentMutation,
@@ -54,8 +55,8 @@ export function usePhcAppointmentActions() {
     return true;
   };
 
-  const accept = (item: PhcAppointmentItem) =>
-    run(
+  const accept = async (item: PhcAppointmentItem) => {
+    const isAccepted = await run(
       {
         title: t('phc.appointment.invitation.accept'),
         message: t('phc.appointment.invitation.accept.confirm_message'),
@@ -67,6 +68,14 @@ export function usePhcAppointmentActions() {
           ? updatePatientStatus({ id: item.appointment.id, therapist_status: 'accepted' }).unwrap()
           : acceptWorker(item.appointment.id).unwrap(),
     );
+
+    if (isAccepted) {
+      // Its reminder 10 minutes before has to come on time
+      allowExactAppointmentReminders();
+    }
+
+    return isAccepted;
+  };
 
   const decline = (item: PhcAppointmentItem) =>
     run(

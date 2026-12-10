@@ -1,4 +1,11 @@
-import type { PatientAppointment, PhcAppointmentStatus, WorkerAppointment } from '@/types/phc-appointment';
+import type {
+  PatientAppointment,
+  PhcAppointmentStatus,
+  SavedPatientAppointment,
+  SavedWorkerAppointment,
+  WorkerAppointment,
+} from '@/types/phc-appointment';
+import type { ReminderAppointment } from '@/utils/appointment-reminders';
 import { fromUtc } from '@/utils/date';
 
 // Patient appointments (`/appointment`) and ones with other workers (`/appointments`) have different fields and
@@ -58,3 +65,37 @@ export const otherPersonName = (item: PhcAppointmentItem, userId: number | undef
 
 export const sortByStart = (a: PhcAppointmentItem, b: PhcAppointmentItem) =>
   fromUtc(a.appointment.start_date).getTime() - fromUtc(b.appointment.start_date).getTime();
+
+const fullName = (person: { first_name: string; last_name: string } | null | undefined) =>
+  person ? `${person.last_name} ${person.first_name}` : '';
+
+// The saved accepted appointments (`phcUpcoming`) the health worker `userId` takes part in: on a shared phone they may
+// still be the previous health worker's until this one's lists load
+export function phcReminderAppointments(
+  withPatients: SavedPatientAppointment[],
+  withWorkers: SavedWorkerAppointment[],
+  userId: number,
+): ReminderAppointment[] {
+  const patientAppointments = withPatients
+    .filter((appointment) => appointment.therapist_id === userId)
+    .map((appointment): ReminderAppointment => ({
+      kind: 'patient',
+      id: appointment.id,
+      start_date: appointment.start_date,
+      end_date: appointment.end_date,
+      isAccepted: appointment.therapist_status === 'accepted' && appointment.patient_status === 'accepted',
+      withName: fullName(appointment.patient),
+    }));
+  const workerAppointments = withWorkers
+    .filter((appointment) => appointment.requester_id === userId || appointment.recipient_id === userId)
+    .map((appointment): ReminderAppointment => ({
+      kind: 'worker',
+      id: appointment.id,
+      start_date: appointment.start_date,
+      end_date: appointment.end_date,
+      isAccepted: appointment.requester_status === 'accepted' && appointment.recipient_status === 'accepted',
+      withName: fullName(appointment.requester_id === userId ? appointment.recipient : appointment.requester),
+    }));
+
+  return [...patientAppointments, ...workerAppointments];
+}

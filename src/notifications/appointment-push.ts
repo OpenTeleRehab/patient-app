@@ -12,6 +12,7 @@ import { type AppDispatch, persistor, store } from '@/store';
 import { api } from '@/store/api';
 import { reloadAppointments } from '@/store/api/appointment-api';
 import { appointmentPushed } from '@/store/appointment-slice';
+import { phcPatientAppointmentPushed } from '@/store/phc-upcoming-slice';
 import { waitForRehydration } from '@/store/rehydration';
 import { selectHasAccessToken, selectIsHealthWorker } from '@/store/session-slice';
 import { selectProfile } from '@/store/user-slice';
@@ -59,8 +60,10 @@ export async function showAppointmentPushNotification(push: AppointmentPushData)
 }
 
 // The saved appointment takes what the push says and the reminders are rebuilt, so one both sides have now accepted
-// reminds the patient 10 minutes before, and one cancelled or declined no longer does, without the app being opened
-// (closed, there's no session to reload the list). The reload that follows, when it can run, has the last word.
+// reminds 10 minutes before, and one cancelled or declined no longer does, without the app being opened (closed,
+// there's no session to reload the list). The reload that follows, when it can run, has the last word. For the
+// patient it's about, or the health worker it's with (the patient service's pushes reach both; the therapist
+// service's, between health workers, don't say enough).
 export async function applyAppointmentPush(data: AppointmentPushData) {
   const appointment = appointmentFromPush(data);
 
@@ -73,17 +76,20 @@ export async function applyAppointmentPush(data: AppointmentPushData) {
     await waitForRehydration();
     const profile = selectProfile(store.getState());
 
-    // Only the patient saved here (a shared phone may still get another account's pushes)
-    if (!profile || profile.type === 'phc_worker' || profile.id !== appointment.patient_id) {
+    // Only the account saved here (a shared phone may still get another account's pushes)
+    if (profile?.type === 'phc_worker' && profile.id === appointment.therapist_id) {
+      store.dispatch(phcPatientAppointmentPushed(appointment));
+    } else if (profile && profile.type !== 'phc_worker' && profile.id === appointment.patient_id) {
+      store.dispatch(appointmentPushed(appointment));
+    } else {
       return;
     }
 
-    store.dispatch(appointmentPushed(appointment));
     // Written at once, before the system may stop the app
     await persistor.flush();
     await rebuildAppointmentReminders();
     if (!isAcceptedByBoth(appointment)) {
-      await cancelAppointmentReminder(appointment.id);
+      await cancelAppointmentReminder({ kind: 'patient', id: appointment.id });
     }
   } catch (error) {
     reportError(error, { action: 'applyAppointmentPush' });

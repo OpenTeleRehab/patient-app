@@ -41,6 +41,7 @@ import { patientSlice } from '@/store/patient-slice';
 import { PERSIST_VERSION, persistMigrations } from '@/store/persist-migrations';
 import { phcAppointmentSlice } from '@/store/phc-appointment-slice';
 import { phcServiceSlice } from '@/store/phc-service-slice';
+import { phcUpcomingSlice } from '@/store/phc-upcoming-slice';
 import { phoneSlice } from '@/store/phone-slice';
 import { professionSlice } from '@/store/profession-slice';
 import { provinceSlice } from '@/store/province-slice';
@@ -82,6 +83,7 @@ const rootReducer = combineSlices(
   activitySlice,
   appointmentSlice,
   phcAppointmentSlice,
+  phcUpcomingSlice,
   indicatorSlice,
   chatSlice,
   chatConnectionSlice,

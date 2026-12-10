@@ -19,6 +19,7 @@ import { alert } from '@/confirm';
 import { RadioIcons } from '@/constants/rneui';
 import { getErrorMessage, isRejectedByServer } from '@/errors/api-error-message';
 import { type FormFieldProps, useTextFieldController } from '@/forms/use-text-field-controller';
+import { allowExactAppointmentReminders } from '@/notifications/appointment-reminder-scheduler';
 import { useCanSync } from '@/session/use-session';
 import { formatUtcDateTime } from '@/store/api/date-params';
 import {
@@ -235,6 +236,8 @@ function PhcAppointmentForm({ editing }: { editing: PhcAppointmentItem | undefin
 
     toast.success(t(editing ? 'phc.appointment.message.update_success' : 'phc.appointment.message.create_success'));
     router.back();
+    // Once accepted, its reminder 10 minutes before has to come on time
+    allowExactAppointmentReminders();
   });
 
   const today = new Date();
