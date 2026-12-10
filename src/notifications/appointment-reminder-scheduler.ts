@@ -9,17 +9,22 @@ import { DEFAULT_NOTIFICATION_CHANNEL, ensureDefaultChannel, requestExactAlarmPe
 import { type RootState, store } from '@/store';
 import { APPOINTMENT_PAGE_SIZE } from '@/store/api/appointment-api';
 import { selectUpcomingAppointments, selectUpcomingPageEnd } from '@/store/appointment-slice';
+import { selectPhcUpcomingWithPatients, selectPhcUpcomingWithWorkers } from '@/store/phc-upcoming-slice';
 import { selectPatientPhcWorkers, selectTherapists } from '@/store/therapist-slice';
 import { selectProfile } from '@/store/user-slice';
+import type { AppointmentRef } from '@/types/appointment';
 import {
   appointmentReminderId,
+  isAcceptedByBoth,
   planAppointmentReminders,
   type PlannedReminder,
+  type ReminderAppointment,
   reminderKey,
   reminderKeyStart,
 } from '@/utils/appointment-reminders';
 import { careProviderName } from '@/utils/care-provider';
 import { formatClockTime, fromUtc } from '@/utils/date';
+import { phcReminderAppointments } from '@/utils/phc-appointment';
 
 // `data.type` of the appointment notifications the app shows (reminders and pushes): tapping opens Appointments
 export const APPOINTMENT_NOTIFICATION = 'appointment';
@@ -48,6 +53,60 @@ async function saveMade(previous: ReadonlySet<string>, added: string[], now: num
   }
 }
 
+// The saved profile rather than the session: reminders follow the saved lists while signed out too, and a push may
+// arrive with the app closed. No account, none.
+// `pageEnd` as `planAppointmentReminders` takes it
+function reminderAppointments(state: RootState): {
+  appointments: ReminderAppointment[];
+  pageEnd: number | null | undefined;
+} {
+  const profile = selectProfile(state);
+
+  if (!profile) {
+    return { appointments: [], pageEnd: null };
+  }
+
+  // The server sends a health worker's lists whole
+  if (profile.type === 'phc_worker') {
+    return {
+      appointments: phcReminderAppointments(
+        selectPhcUpcomingWithPatients(state),
+        selectPhcUpcomingWithWorkers(state),
+        profile.id,
+      ),
+      pageEnd: null,
+    };
+  }
+
+  // The saved list isn't cleared when another patient registers on a shared phone, so until their list loads it's
+  // still the previous patient's
+  const saved = selectUpcomingAppointments(state);
+  const therapists = selectTherapists(state);
+  const phcWorkers = selectPatientPhcWorkers(state);
+  const appointments = saved
+    .filter(({ patient_id }) => patient_id === profile.id)
+    .map((appointment): ReminderAppointment => ({
+      kind: 'patient',
+      id: appointment.id,
+      start_date: appointment.start_date,
+      end_date: appointment.end_date,
+      isAccepted: isAcceptedByBoth(appointment),
+      withName: careProviderName(appointment.therapist_id, therapists, phcWorkers),
+    }));
+  const savedPageEnd = selectUpcomingPageEnd(state);
+
+  return {
+    appointments,
+    // Where the page ends says nothing about another patient's list
+    pageEnd:
+      appointments.length < saved.length
+        ? null
+        : typeof savedPageEnd === 'string'
+          ? fromUtc(savedPageEnd).getTime()
+          : savedPageEnd,
+  };
+}
+
 // Takes the state as its input, rather than reading the store itself, so that `latestRun` applies the newest state
 // when calls pile up while a rebuild runs.
 const rebuild = latestRun(async (state: RootState) => {
@@ -58,21 +117,7 @@ const rebuild = latestRun(async (state: RootState) => {
       return;
     }
 
-    // The saved profile rather than the session: reminders follow the patient's saved list while signed out too, and
-    // a push may arrive with the app closed. A health worker (or no account) has none. The saved list isn't cleared
-    // when another patient registers on a shared phone, so until their list loads it's still the previous patient's.
-    const profile = selectProfile(state);
-    const saved = selectUpcomingAppointments(state);
-    const appointments =
-      profile && profile.type !== 'phc_worker' ? saved.filter(({ patient_id }) => patient_id === profile.id) : [];
-    const savedPageEnd = selectUpcomingPageEnd(state);
-    // Where the page ends says nothing about another patient's list
-    const pageEnd =
-      appointments.length < saved.length
-        ? null
-        : typeof savedPageEnd === 'string'
-          ? fromUtc(savedPageEnd).getTime()
-          : savedPageEnd;
+    const { appointments, pageEnd } = reminderAppointments(state);
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     const made = await readMade();
     const { schedule, showNow, cancel } = planAppointmentReminders({
@@ -88,8 +133,6 @@ const rebuild = latestRun(async (state: RootState) => {
 
     await Promise.all(cancel.map((identifier) => Notifications.cancelScheduledNotificationAsync(identifier)));
 
-    const therapists = selectTherapists(state);
-    const phcWorkers = selectPatientPhcWorkers(state);
     const added: string[] = [];
     // As the appointment pushes are shown: Android needs the channel, iOS takes no trigger
     const immediate = Platform.OS === 'android' ? { channelId: DEFAULT_NOTIFICATION_CHANNEL } : null;
@@ -97,18 +140,16 @@ const rebuild = latestRun(async (state: RootState) => {
     const make = async ({ appointment, identifier, startsAt, at }: PlannedReminder, immediately: boolean) => {
       // One failing (e.g. Android's limit on alarms) mustn't leave the appointments after it without a reminder
       try {
-        const provider = careProviderName(appointment.therapist_id, therapists, phcWorkers);
-
         await Notifications.scheduleNotificationAsync({
           identifier,
           content: {
-            title: `${i18n.t('appointment.appointment_with')} ${provider}`.trim(),
+            title: `${i18n.t('appointment.appointment_with')} ${appointment.withName}`.trim(),
             body: `${formatClockTime(new Date(startsAt))} - ${formatClockTime(fromUtc(appointment.end_date))}`,
             data: {
               type: APPOINTMENT_NOTIFICATION,
               startsAt,
               appointmentId: appointment.id,
-              appointmentKind: 'patient',
+              appointmentKind: appointment.kind,
             },
           },
           trigger: immediately
@@ -150,11 +191,11 @@ const rebuild = latestRun(async (state: RootState) => {
 // rebuild already cancels its reminder when it's on the saved page; this covers one past the end of a full page,
 // which the rebuild keeps as possibly still accepted. A rebuild never schedules one that isn't on the page, so this
 // can't race with one.
-export async function cancelAppointmentReminder(appointmentId: number) {
+export async function cancelAppointmentReminder(appointment: AppointmentRef) {
   try {
     const Notifications = await loadNotifications();
 
-    await Notifications?.cancelScheduledNotificationAsync(appointmentReminderId(appointmentId));
+    await Notifications?.cancelScheduledNotificationAsync(appointmentReminderId(appointment));
   } catch (error) {
     reportError(error, { action: 'cancelAppointmentReminder' });
   }
@@ -165,7 +206,7 @@ export async function cancelAppointmentReminder(appointmentId: number) {
 // call often: one rebuild runs at a time, with the latest state.
 export const rebuildAppointmentReminders = () => rebuild(store.getState());
 
-// After accepting or requesting one, so its reminder comes on time. A grant rebuilds the reminders at once: they become
+// After accepting, requesting or creating one, so its reminder comes on time. A grant rebuilds the reminders at once: they become
 // exact only when scheduled again, and the trip to the settings screen is usually too short to count as a resume.
 export async function allowExactAppointmentReminders() {
   if (await requestExactAlarmPermission()) {

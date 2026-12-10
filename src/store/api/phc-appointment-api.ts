@@ -19,7 +19,7 @@ const listParams = (filters: PhcAppointmentFilters | void) =>
 
 type Id = { id: number };
 
-const phcAppointmentApi = api.injectEndpoints({
+export const phcAppointmentApi = api.injectEndpoints({
   endpoints: (build) => ({
     getPatientAppointments: build.query<PhcAppointmentList<PatientAppointment>, PhcAppointmentFilters | void>({
       query: (filters) => ({ url: '/appointment', params: listParams(filters), target: 'therapist' }),
