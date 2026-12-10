@@ -384,7 +384,7 @@ export const completePendingCallAction = createAppAsyncThunk(
       }
 
       hasMicrophone = await requestMicrophonePermission();
-      if (hasMicrophone && pending.isVideo) {
+      if (hasMicrophone && (pending.options?.isVideoOn ?? pending.isVideo)) {
         await requestVideoCallPermissions();
       }
     } finally {
@@ -435,6 +435,10 @@ export const completePendingCallAction = createAppAsyncThunk(
         isVideo: answer.isVideo,
       }),
     );
+
+    if (answer.options) {
+      dispatch(callOptionsChanged(answer.options));
+    }
 
     setAnsweredStatus(answer.messageId, answer.rid);
     // iOS: carry on in the CallKit call it was answered in (`connectCall` then keeps it)
