@@ -63,6 +63,9 @@ export type PendingCallAction = {
   at: number;
   // iOS: the CallKit call it was answered in, kept for the whole call (`beginCallKitCall`)
   callKitUuid?: string;
+  // This device already told the caller "accepted" (answered signed out): that status coming back through the chat
+  // is our own, not an answer on another device, and mustn't drop the answer (`applyCallStatus`)
+  isAcceptSent?: boolean;
 };
 
 // Not persisted: a call doesn't survive the app being closed

@@ -151,7 +151,7 @@ export const handleCallStart = createAppAsyncThunk(
 
     if (decision === 'follow-answer' && pending) {
       rungCallIds.add(start._id);
-      dispatch(callActionPending({ ...pending, messageId: start._id }));
+      dispatch(callActionPending({ ...pending, messageId: start._id, isAcceptSent: false }));
     } else if (decision === 'follow-call' && call) {
       rungCallIds.add(start._id);
       dispatch(callMessageReplaced(start._id));
@@ -247,8 +247,10 @@ export const applyCallStatus = createAppAsyncThunk(
     endSystemCall(update._id, { missed: isMissed });
 
     // Answered on another of our devices while an answer or decline made here waits (for the PIN, or the chat): it's
-    // dropped, so it neither joins the call a second time nor marks the answered call missed, which ended it
-    if (text === CALL_STATUS.ACCEPTED && pending?.messageId === update._id) {
+    // dropped, so it neither joins the call a second time nor marks the answered call missed, which ended it. Not when
+    // this device sent "accepted" itself (answered signed out): the chat brings our own edit back, and dropping it
+    // left the patient out of the call after the PIN.
+    if (text === CALL_STATUS.ACCEPTED && pending?.messageId === update._id && !pending.isAcceptSent) {
       if (pending.callKitUuid) {
         dropCallKitCall(pending.callKitUuid);
       }

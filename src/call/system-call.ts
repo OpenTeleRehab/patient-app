@@ -224,12 +224,17 @@ function onAnswer(callUUID: string) {
     return;
   }
 
+  const isSignedOut = !selectHasAccessToken(store.getState());
+
   if (Platform.OS === 'android') {
     // Android: the app takes over from the system screen
-    store.dispatch(callActionPending({ action: 'answer', ...callInfo(call), at: Date.now() }));
+    store.dispatch(
+      callActionPending({ action: 'answer', ...callInfo(call), at: Date.now(), isAcceptSent: isSignedOut }),
+    );
+
     CallKeep.backToForeground();
     CallKeep.reportEndCallWithUUID(callUUID, END_REASON_UNANSWERED);
-  } else if (!selectHasAccessToken(store.getState()) && call.callToken && answerWithToken) {
+  } else if (isSignedOut && call.callToken && answerWithToken) {
     // iOS, signed out (the app was closed): joined at once with the push's room token, audio only, with the phone
     // still locked; no PIN and no session. If it can't be (no microphone permission), it waits for the PIN.
     const { callToken } = call;
@@ -243,7 +248,7 @@ function onAnswer(callUUID: string) {
 
   // Signed out (the app was closed, or the phone locked on Login): the caller is told it was answered at once, over
   // the chat's REST API with the saved chat login, rather than ringing on until the PIN has been entered
-  if (!selectHasAccessToken(store.getState())) {
+  if (isSignedOut) {
     setCallStatusOverRest(call.rid, call.messageId, CALL_STATUS.ACCEPTED).catch(() => undefined);
   }
 
@@ -254,8 +259,19 @@ function onAnswer(callUUID: string) {
 // it's joined from the background with the phone still locked; signed out (as after a push that started the app),
 // it waits for the PIN, which only the app can take.
 function waitForPin(callUUID: string, call: SystemCall) {
-  store.dispatch(callActionPending({ action: 'answer', ...callInfo(call), at: Date.now(), callKitUuid: callUUID }));
-  if (!selectHasAccessToken(store.getState())) {
+  const isSignedOut = !selectHasAccessToken(store.getState());
+
+  store.dispatch(
+    callActionPending({
+      action: 'answer',
+      ...callInfo(call),
+      at: Date.now(),
+      callKitUuid: callUUID,
+      isAcceptSent: isSignedOut,
+    }),
+  );
+
+  if (isSignedOut) {
     showJoinCallNotification(call).catch(() => undefined);
   }
 }
