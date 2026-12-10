@@ -286,7 +286,7 @@ export function useTwilioRoom(call: Call) {
 
       others.forEach((participant) => addRemote(participant.sid, participant.identity));
       twilio.current?.toggleSoundSetup(isSpeakerOn);
-      startCallService(t('call.in_progress'), call.peerName, call.isVideo);
+      startCallService(t('call.in_progress'), call.peerName, call.isVideo || call.options.isVideoOn);
     },
     onRoomDidDisconnect: () => dispatch(endCall()),
     onRoomDidFailToConnect: () => dispatch(endCall()),

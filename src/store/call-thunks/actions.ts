@@ -7,7 +7,7 @@ import { chatSocket } from '@/chat/chat-socket';
 import { getErrorMessage } from '@/errors/api-error-message';
 import i18n from '@/i18n';
 import { showMissedCallNotification } from '@/notifications/missed-call';
-import { requestMicrophonePermission, requestVideoCallPermissions } from '@/permissions';
+import { requestCameraPermission, requestMicrophonePermission, requestVideoCallPermissions } from '@/permissions';
 import { callApi } from '@/store/api/call-api';
 import {
   callActionPending,
@@ -238,9 +238,9 @@ export const acceptCall = createAppAsyncThunk('call/accept', async (_: void, { d
   // Signed out (or an offline login): the token needs a real session. The answer waits for the sign-in, like one
   // from the system call screen (`completePendingCallAction`), while the caller is still ringing.
   if (!selectHasAccessToken(getState())) {
-    const { messageId, rid, isVideo, peerName } = call;
+    const { messageId, rid, isVideo, peerName, options } = call;
 
-    dispatch(callActionPending({ action: 'answer', messageId, rid, isVideo, peerName, at: Date.now() }));
+    dispatch(callActionPending({ action: 'answer', messageId, rid, isVideo, peerName, options, at: Date.now() }));
     dispatch(finishCall());
     toast.info(i18n.t('call.sign_in_to_join'));
     return;
@@ -255,8 +255,10 @@ export const acceptCall = createAppAsyncThunk('call/accept', async (_: void, { d
 
   try {
     hasMicrophone = await requestMicrophonePermission();
-    if (hasMicrophone && call.isVideo) {
-      await requestVideoCallPermissions();
+    // The camera chosen on the ringing screen, not the call's type: an audio call answered with the camera on joins
+    // with video
+    if (hasMicrophone && call.options.isVideoOn) {
+      await requestCameraPermission();
     }
   } finally {
     callGuards.acceptingRid = undefined;

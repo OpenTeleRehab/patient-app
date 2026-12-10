@@ -66,6 +66,9 @@ export type PendingCallAction = {
   // This device already told the caller "accepted" (answered signed out): that status coming back through the chat
   // is our own, not an answer on another device, and mustn't drop the answer (`applyCallStatus`)
   isAcceptSent?: boolean;
+  // Answered on the in-app ringing screen while signed out: its camera / speaker / microphone choices, applied once
+  // the answer is joined
+  options?: CallOptions;
 };
 
 // Not persisted: a call doesn't survive the app being closed
