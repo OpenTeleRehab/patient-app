@@ -5,7 +5,7 @@ import { AccessibilityInfo } from 'react-native';
 import { getApiErrorMessage, isKeptForRetry } from '@/errors/api-error-message';
 import i18n from '@/i18n';
 import type { AppDispatch, RootState } from '@/store';
-import { accountSwitched } from '@/store/account-slice';
+import { accountDeleted, accountSwitched } from '@/store/account-slice';
 import { activityApi } from '@/store/api/activity-api';
 import type { ApiError } from '@/store/api/base-query';
 import { loadingFinished, loadingStarted } from '@/store/loading-slice';
@@ -178,6 +178,19 @@ export const activitySlice = createSlice({
       .addCase(accountSwitched, (state) => {
         state.treatmentPlan = null;
         state.isTreatmentPlanOutdated = false;
+      })
+      // Only the deleted account's: another patient's queued work on a shared phone still waits for them
+      .addCase(accountDeleted, (state, { payload: ownerId }) => {
+        if (ownerId == null) {
+          return;
+        }
+
+        state.offlineActivities = state.offlineActivities.filter((item) => item.owner_id !== ownerId);
+        state.offlineQuestionnaireAnswers = state.offlineQuestionnaireAnswers.filter(
+          (item) => item.owner_id !== ownerId,
+        );
+
+        state.offlineGoals = state.offlineGoals.filter((item) => item.owner_id !== ownerId);
       })
       // A fetch that starts now covers every update flagged so far; one flagged mid-fetch keeps the flag set
       .addMatcher(activityApi.endpoints.getTreatmentPlan.matchPending, (state) => {

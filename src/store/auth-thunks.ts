@@ -8,12 +8,13 @@ import { getSmsAppHash } from '@/modules/sms-retriever';
 import { showAccountUnavailableWhenFree } from '@/session/account-unavailable';
 import { clearCredentials, getPassword, getPin, savePassword, savePin } from '@/session/credentials';
 import type { AppDispatch } from '@/store';
-import { accountForgotten, accountRegistered, accountSwitched, selectAccount } from '@/store/account-slice';
+import { accountDeleted, accountRegistered, accountSwitched, selectAccount } from '@/store/account-slice';
 import { api } from '@/store/api';
 import type { ApiError } from '@/store/api/base-query';
 import { countryApi } from '@/store/api/country-api';
 import { phoneApi } from '@/store/api/phone-api';
 import { userApi } from '@/store/api/user-api';
+import { clearOutboxFiles } from '@/store/chat-thunks';
 import { phoneLookupSaved } from '@/store/phone-slice';
 import {
   phoneVerified,
@@ -434,7 +435,7 @@ export const acceptLatestTerms = createAppAsyncThunk<void, void, RejectsWithApiE
 
 export const deleteAccount = createAppAsyncThunk<void, void, RejectsWithApiError>(
   'auth/deleteAccount',
-  async (_, { dispatch, rejectWithValue }) => {
+  async (_, { dispatch, getState, rejectWithValue }) => {
     try {
       await dispatch(userApi.endpoints.deleteProfile.initiate()).unwrap();
     } catch (error) {
@@ -442,10 +443,15 @@ export const deleteAccount = createAppAsyncThunk<void, void, RejectsWithApiError
       throw error;
     }
 
+    const profileId = selectProfile(getState())?.id;
+
+    // In the same tick as the logout: the root layout picks Login or Register when the session ends, so the account
+    // must already be gone then, or the app stays on a Login screen with nothing to sign in to
+    dispatch(accountSwitched());
+    dispatch(accountDeleted(profileId));
     await dispatch(logout());
+    clearOutboxFiles();
     await clearCredentials();
-    dispatch(accountForgotten());
-    dispatch(profileChanged(null));
   },
 );
 

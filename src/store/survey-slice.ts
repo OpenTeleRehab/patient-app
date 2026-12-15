@@ -1,5 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
+import { accountDeleted } from '@/store/account-slice';
+
 // When each survey was last shown (ISO date-time), by profile id and then `surveyKey` (the survey id, or with the plan
 // and phase for a start / end survey), for its frequency: on a shared phone, one account being shown a survey
 // mustn't hold it back from the next. Persisted.
@@ -39,6 +41,20 @@ export const surveySlice = createSlice({
         state.answered[userId] = [...answered, key];
       }
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(accountDeleted, (state, { payload: userId }) => {
+      if (userId == null) {
+        return;
+      }
+
+      delete state.lastShownAt[userId];
+      delete state.answered[userId];
+
+      if (state.legacyOwnerId === userId) {
+        state.legacyOwnerId = null;
+      }
+    });
   },
   selectors: {
     // Constants when there's none, so the selectors' results don't change on every call

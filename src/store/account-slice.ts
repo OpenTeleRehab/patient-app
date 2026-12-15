@@ -22,19 +22,25 @@ const initialState: AccountState = {
   email: null,
 };
 
-// Another account was registered on this device. The slices showing the previous account's own data (its plan,
-// appointments, care team) drop it, so the new account never sees it while its own loads, or at all if that load
-// fails. Offline queues are kept: they carry their owner and wait for them (queue-owner.ts).
+// Another account was registered on this device, or this one was deleted (`accountDeleted` follows). The slices
+// showing the previous account's own data (its plan, appointments, care team) drop it, so the new account never sees
+// it while its own loads, or at all if that load fails. Offline queues are kept: they carry their owner and wait for
+// them (queue-owner.ts).
 export const accountSwitched = createAction('account/switched');
+
+// The patient deleted their account from this device (the profile id it had). Unlike a switch, their offline work,
+// chats, survey records and phone lookup go too: the account is gone, so none of it can ever be sent or shown, and
+// a queued item would otherwise match a later account with the same id (ids repeat across countries).
+export const accountDeleted = createAction<number | undefined>('account/deleted');
 
 export const accountSlice = createSlice({
   name: 'account',
   initialState,
   reducers: {
     accountRegistered: (_state, action: PayloadAction<RegisteredAccount>) => action.payload,
-    accountForgotten() {
-      return initialState;
-    },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(accountDeleted, () => initialState);
   },
   selectors: {
     selectAccount: (state) => state,
@@ -45,5 +51,5 @@ export const accountSlice = createSlice({
   },
 });
 
-export const { accountRegistered, accountForgotten } = accountSlice.actions;
+export const { accountRegistered } = accountSlice.actions;
 export const { selectAccount, selectAuthStartRoute } = accountSlice.selectors;

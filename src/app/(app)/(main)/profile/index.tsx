@@ -12,6 +12,7 @@ import { downloadFailureMessage } from '@/errors/download-error';
 import { useLoading } from '@/hooks/use-loading';
 import { routes } from '@/navigation/routes';
 import { useCanSync, useSession } from '@/session/use-session';
+import { persistor } from '@/store';
 import { selectAccount } from '@/store/account-slice';
 import { useGetCountriesQuery } from '@/store/api/country-api';
 import { useGetLanguagesQuery } from '@/store/api/language-api';
@@ -121,6 +122,10 @@ export default function ProfileScreen() {
 
       return;
     }
+
+    // Written at once: killed before the next save, the deleted account would come back as a Login with nothing
+    // to sign in to
+    persistor.flush().catch(() => undefined);
 
     // Shown over the register screen the app has switched to
     await alert({ variant: 'success', title: t('user.request_to_delete'), message: t('user.delete.success') });
