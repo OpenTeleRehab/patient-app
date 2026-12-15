@@ -1,5 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
+import { accountDeleted } from '@/store/account-slice';
 import type { PhoneLookup } from '@/types/phone';
 
 // Saved only when the registration completes (until then the lookup waits in `register`), so an abandoned
@@ -40,6 +41,9 @@ export const phoneSlice = createSlice({
       state.clinicId = payload.clinic_id;
       state.organization = payload.sub_domain;
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(accountDeleted, () => initialState);
   },
   selectors: {
     selectPhone: (state) => state,

@@ -1,5 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
+import { accountDeleted } from '@/store/account-slice';
 import { userApi } from '@/store/api/user-api';
 import type { Profile } from '@/types/user';
 
@@ -28,6 +29,7 @@ export const userSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(accountDeleted, () => initialState)
       .addMatcher(userApi.endpoints.getHealthWorkerProfile.matchFulfilled, (state, { payload }) => {
         state.profile = payload;
       })

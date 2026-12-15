@@ -1,5 +1,6 @@
 import { createSlice, original, type PayloadAction } from '@reduxjs/toolkit';
 
+import { accountDeleted } from '@/store/account-slice';
 import type { ChatMessage, ChatRoom, ChatUserStatus } from '@/types/chat';
 
 // Persisted and kept on logout, so the same user reads chats offline and nothing typed offline is lost
@@ -214,6 +215,10 @@ export const chatSlice = createSlice({
         }
       });
     },
+  },
+  // The device has a single chat user, the saved profile's, so everything saved here is the deleted account's
+  extraReducers: (builder) => {
+    builder.addCase(accountDeleted, () => initialState);
   },
   selectors: {
     selectChatOwnerId: (state) => state.ownerId,
