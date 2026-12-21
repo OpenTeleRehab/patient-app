@@ -8,6 +8,7 @@ import { routes } from '@/navigation/routes';
 import { refreshAppointmentsInBackground } from '@/notifications/appointment-push';
 import { loadNotifications } from '@/notifications/native-modules';
 import { notificationTarget, pushData } from '@/notifications/notification-target';
+import { refreshTransfers } from '@/notifications/transfer-push';
 import { useSession } from '@/session/use-session';
 import { useAppDispatch } from '@/store/hooks';
 import { phcAppointmentTargeted } from '@/store/phc-appointment-slice';
@@ -114,6 +115,10 @@ export function NotificationTaps() {
         );
       } else if (target?.screen === 'activities' && !isHealthWorker) {
         router.navigate(routes.activities);
+      } else if (target?.screen === 'transfers' && isHealthWorker) {
+        // The tab reloads on focus, which doesn't happen when it's already open
+        refreshTransfers(dispatch);
+        router.navigate(routes.transfers);
       }
     };
 

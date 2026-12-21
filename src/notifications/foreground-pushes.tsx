@@ -9,6 +9,7 @@ import {
   refreshAppointments,
 } from '@/notifications/appointment-push';
 import { loadFirebaseMessaging } from '@/notifications/native-modules';
+import { refreshTransfers, TRANSFER_EVENT } from '@/notifications/transfer-push';
 import { markTreatmentPlanOutdated, TREATMENT_PLAN_EVENT } from '@/notifications/treatment-plan-push';
 import { useCanSync, useSession } from '@/session/use-session';
 import { useAppDispatch } from '@/store/hooks';
@@ -50,6 +51,9 @@ export function ForegroundPushes() {
         } else if (eventType === TREATMENT_PLAN_EVENT) {
           // Fetched by `BackgroundSync` now if online, else once it is; the screens show the new plan
           markTreatmentPlanOutdated();
+        } else if (eventType === TRANSFER_EVENT && latest.current.canSync && latest.current.isHealthWorker) {
+          // The Transfers tab and its badge show the new invitation
+          refreshTransfers(dispatch);
         }
       });
     });
