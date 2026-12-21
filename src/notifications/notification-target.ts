@@ -3,6 +3,7 @@ import type { Notification } from 'expo-notifications';
 import { ACTIVITY_REMINDER_NOTIFICATION } from '@/notifications/activity-reminder-scheduler';
 import { APPOINTMENT_NOTIFICATION } from '@/notifications/appointment-reminder-scheduler';
 import { MISSED_CALL_NOTIFICATION } from '@/notifications/missed-call';
+import { TRANSFER_EVENT } from '@/notifications/transfer-push';
 import { TREATMENT_PLAN_NOTIFICATION } from '@/notifications/treatment-plan-push';
 import type { AppointmentRef } from '@/types/appointment';
 
@@ -11,7 +12,10 @@ const CHAT_MESSAGE_EVENT = 'chat_message';
 
 // What tapping a notification opens
 type NotificationTarget =
-  { screen: 'chat'; rid: string } | { screen: 'appointments'; appointment?: AppointmentRef } | { screen: 'activities' };
+  | { screen: 'chat'; rid: string }
+  | { screen: 'appointments'; appointment?: AppointmentRef }
+  | { screen: 'activities' }
+  | { screen: 'transfers' };
 
 // A server push's own data. With the app open on Android it's in the remote message; iOS only has it in the payload
 // (`content.data` is empty there).
@@ -41,6 +45,10 @@ export function notificationTarget(notification: Notification): NotificationTarg
 
   if (type === TREATMENT_PLAN_NOTIFICATION || type === ACTIVITY_REMINDER_NOTIFICATION) {
     return { screen: 'activities' };
+  }
+
+  if (event_type === TRANSFER_EVENT) {
+    return { screen: 'transfers' };
   }
 
   return undefined;

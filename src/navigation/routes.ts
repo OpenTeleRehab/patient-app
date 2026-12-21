@@ -56,6 +56,7 @@ export const routes = {
   patients: '/patients',
   patientNew: '/patients/new',
   phcAppointments: '/phc-appointments',
+  transfers: '/transfers',
   phcAppointmentNew: '/phc-appointments/form',
   phcAppointmentForm: (params: { kind: 'patient' | 'worker'; id: Id }): Href => ({
     pathname: '/phc-appointments/form',
