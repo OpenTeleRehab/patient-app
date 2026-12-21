@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import { useLoginForPendingAnswer } from '@/call/use-login-for-pending-answer';
 import { routes } from '@/navigation/routes';
 import { useAppSelector } from '@/store/hooks';
 import { selectIsTermsAcceptanceRequired } from '@/store/session-slice';
@@ -7,6 +8,9 @@ import { selectIsTermsAcceptanceRequired } from '@/store/session-slice';
 export default function AuthLayout() {
   // A login that's waiting for the latest terms and privacy policy can only reach the terms screens
   const isTermsAcceptanceRequired = useAppSelector(selectIsTermsAcceptanceRequired);
+
+  // A login held back for the terms finishes there, and joins the call then
+  useLoginForPendingAnswer(!isTermsAcceptanceRequired);
 
   return (
     <Stack screenOptions={{ headerShown: false, gestureEnabled: false }}>
