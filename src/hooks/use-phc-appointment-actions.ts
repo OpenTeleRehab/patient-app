@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
 import { alert, confirm } from '@/confirm';
-import { getErrorMessage, isRejectedByServer } from '@/errors/api-error-message';
+import { getErrorMessage, isApiError, isRejectedByServer } from '@/errors/api-error-message';
 import { allowExactAppointmentReminders } from '@/notifications/appointment-reminder-scheduler';
+import { api } from '@/store/api';
 import {
   useAcceptWorkerAppointmentMutation,
   useDeclineWorkerAppointmentMutation,
@@ -10,11 +11,15 @@ import {
   useDeleteWorkerAppointmentMutation,
   useUpdatePatientAppointmentStatusMutation,
 } from '@/store/api/phc-appointment-api';
+import { isSessionEndedError } from '@/store/api/session-recovery';
+import { useAppDispatch, useAppStore } from '@/store/hooks';
 import { toast } from '@/toast';
-import type { PhcAppointmentItem } from '@/utils/phc-appointment';
+import { isPastAppointment, type PhcAppointmentItem } from '@/utils/phc-appointment';
 
 export function usePhcAppointmentActions() {
   const { t } = useTranslation();
+  const dispatch = useAppDispatch();
+  const store = useAppStore();
   const [updatePatientStatus] = useUpdatePatientAppointmentStatusMutation();
   const [acceptWorker] = useAcceptWorkerAppointmentMutation();
   const [declineWorker] = useDeclineWorkerAppointmentMutation();
@@ -22,6 +27,7 @@ export function usePhcAppointmentActions() {
   const [deleteWorker] = useDeleteWorkerAppointmentMutation();
 
   const run = async (
+    item: PhcAppointmentItem,
     options: { title: string; message: string; icon: string; destructive?: boolean; success: string },
     action: () => Promise<unknown>,
   ) => {
@@ -38,9 +44,21 @@ export function usePhcAppointmentActions() {
       return false;
     }
 
+    // It may have started while the dialog was open
+    if (isPastAppointment(item)) {
+      dispatch(api.util.invalidateTags(['PhcAppointment']));
+      await alert({ variant: 'error', title: options.title, message: t('error_message.appointment_started') });
+      return false;
+    }
+
     try {
       await action();
     } catch (error) {
+      // Signed out by it (the account was disabled): the account dialog says so
+      if (isApiError(error) && isSessionEndedError(error, store.getState())) {
+        return false;
+      }
+
       // A refusal's message is a translation key
       await alert({
         variant: 'error',
@@ -57,6 +75,7 @@ export function usePhcAppointmentActions() {
 
   const accept = async (item: PhcAppointmentItem) => {
     const isAccepted = await run(
+      item,
       {
         title: t('phc.appointment.invitation.accept'),
         message: t('phc.appointment.invitation.accept.confirm_message'),
@@ -79,6 +98,7 @@ export function usePhcAppointmentActions() {
 
   const decline = (item: PhcAppointmentItem) =>
     run(
+      item,
       {
         title: t('phc.appointment.invitation.decline'),
         message: t('phc.appointment.invitation.decline.confirm_message'),
@@ -94,6 +114,7 @@ export function usePhcAppointmentActions() {
 
   const cancel = (item: PhcAppointmentItem) =>
     run(
+      item,
       {
         title: t('phc.appointment.cancel'),
         message: t('phc.appointment.cancel.confirm_message'),

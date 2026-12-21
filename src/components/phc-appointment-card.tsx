@@ -6,6 +6,7 @@ import { AccessibilityInfo, type HostInstance, Platform, StyleSheet, View } from
 
 import { actionButtonProps } from '@/components/appointment-card';
 import { FontWeight, Spacing } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { usePhcAppointmentActions } from '@/hooks/use-phc-appointment-actions';
 import { routes } from '@/navigation/routes';
 import { useCanSync } from '@/session/use-session';
@@ -91,12 +92,14 @@ export function PhcAppointmentCard({
   const { appointment } = item;
   const start = fromUtc(appointment.start_date);
   const end = fromUtc(appointment.end_date);
+  // Its actions go once it starts, also on a list left open
+  const now = useNow([start.getTime()]);
   const time = (date: Date) => formatClockTime(date);
   const status = phcAppointmentStatus(item);
   const statusStyle = statusChips[status];
   const chip = statusChipColors(theme.colors)[status];
   const isOwn = isOwnAppointment(item, userId);
-  const isPast = isPastAppointment(item);
+  const isPast = isPastAppointment(item, now);
   const answer = ownStatus(item, userId);
   const alreadyAccepted = answer === 'accepted';
   const note = appointment.note?.trim();
@@ -156,7 +159,7 @@ export function PhcAppointmentCard({
 
         {isOwn && !isPast ? (
           <View style={styles.actions}>
-            {canEditPhcAppointment(item) ? (
+            {canEditPhcAppointment(item, now) ? (
               <Button
                 icon={{ type: 'material', name: 'edit', color: theme.colors.white, size: 18 }}
                 size="sm"
