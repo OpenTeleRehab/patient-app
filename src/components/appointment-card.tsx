@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { FontWeight, Spacing } from '@/constants/theme';
 import { useAppointmentActions } from '@/hooks/use-appointment-actions';
+import { useNow } from '@/hooks/use-now';
 import { useCanSync } from '@/session/use-session';
 import { selectAssistiveTechnologies } from '@/store/assistive-technology-slice';
 import { useAppSelector } from '@/store/hooks';
@@ -79,8 +80,10 @@ function InvitationActions({ appointment }: { appointment: Appointment }) {
   const { t } = useTranslation();
   const canSync = useCanSync();
   const { accept, decline } = useAppointmentActions();
+  // The buttons go once it starts, also on a screen left open
+  const now = useNow([fromUtc(appointment.start_date).getTime()]);
 
-  if (!canAnswerInvitation(appointment)) {
+  if (!canAnswerInvitation(appointment, now)) {
     return null;
   }
 

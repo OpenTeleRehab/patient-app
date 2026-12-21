@@ -8,6 +8,7 @@ import { MainScreen } from '@/components/main-screen';
 import { FontWeight, Spacing } from '@/constants/theme';
 import { useFindAppointment } from '@/hooks/use-appointment';
 import { useAppointmentActions } from '@/hooks/use-appointment-actions';
+import { useNow } from '@/hooks/use-now';
 import { routes } from '@/navigation/routes';
 import { useCanSync } from '@/session/use-session';
 import { useAppSelector } from '@/store/hooks';
@@ -15,7 +16,7 @@ import { selectLanguages } from '@/store/language-slice';
 import { selectPatientPhcWorkers, selectTherapists } from '@/store/therapist-slice';
 import { selectLanguageId } from '@/store/translation-slice';
 import { makeStyles } from '@/theme/make-styles';
-import { canAnswerInvitation, canEditRequest } from '@/utils/appointment';
+import { canAnswerInvitation, canCancelRequest, canEditRequest } from '@/utils/appointment';
 import { careProviderName } from '@/utils/care-provider';
 import { formatClockTime, formatDayMonthYear, fromUtc } from '@/utils/date';
 
@@ -31,6 +32,8 @@ export default function AppointmentDetailScreen() {
   const locale = useAppSelector(selectLanguages).find((language) => language.id === languageId)?.code;
   const therapists = useAppSelector(selectTherapists);
   const phcWorkers = useAppSelector(selectPatientPhcWorkers);
+  // The actions go once it starts, also on a screen left open
+  const now = useNow(appointment ? [fromUtc(appointment.start_date).getTime()] : []);
 
   if (!appointment) {
     return (
@@ -49,7 +52,6 @@ export default function AppointmentDetailScreen() {
   const time = (date: Date) => formatClockTime(date);
   const provider = careProviderName(appointment.therapist_id, therapists, phcWorkers);
   const note = appointment.note?.trim();
-  const isOwnRequest = !appointment.created_by_therapist;
 
   const afterAction = (done: boolean) => {
     if (done) {
@@ -82,10 +84,10 @@ export default function AppointmentDetailScreen() {
         )}
         <View style={styles.divider} />
 
-        {isOwnRequest ? (
+        {canCancelRequest(appointment, now) ? (
           <View style={styles.actions}>
             {/* Only until the care provider has answered */}
-            {canEditRequest(appointment) ? (
+            {canEditRequest(appointment, now) ? (
               <Button
                 disabled={!canSync}
                 icon={{ type: 'material', name: 'edit', color: theme.colors.white, size: 18 }}
@@ -102,7 +104,7 @@ export default function AppointmentDetailScreen() {
             />
           </View>
         ) : null}
-        {canAnswerInvitation(appointment) && (
+        {canAnswerInvitation(appointment, now) && (
           <View style={styles.actions}>
             {appointment.patient_status !== 'accepted' && (
               <Button

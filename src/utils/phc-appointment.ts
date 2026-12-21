@@ -5,6 +5,7 @@ import type {
   SavedWorkerAppointment,
   WorkerAppointment,
 } from '@/types/phc-appointment';
+import { hasStarted } from '@/utils/appointment';
 import type { ReminderAppointment } from '@/utils/appointment-reminders';
 import { fromUtc } from '@/utils/date';
 
@@ -41,12 +42,12 @@ export const ownStatus = (item: PhcAppointmentItem, userId: number | undefined) 
       ? item.appointment.requester_status
       : item.appointment.recipient_status;
 
-export const isPastAppointment = (item: PhcAppointmentItem) => fromUtc(item.appointment.start_date) < new Date();
+export const isPastAppointment = (item: PhcAppointmentItem, now = new Date()) => hasStarted(item.appointment, now);
 
-export const canEditPhcAppointment = (item: PhcAppointmentItem) => {
+export const canEditPhcAppointment = (item: PhcAppointmentItem, now = new Date()) => {
   const answer = item.kind === 'patient' ? item.appointment.patient_status : item.appointment.recipient_status;
 
-  return !isPastAppointment(item) && answer !== 'accepted' && answer !== 'rejected';
+  return !isPastAppointment(item, now) && answer !== 'accepted' && answer !== 'rejected';
 };
 
 export const recipientTypeOf = (item: PhcAppointmentItem): RecipientType =>

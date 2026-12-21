@@ -12,6 +12,7 @@ import { HeaderBar } from '@/components/header-bar';
 import { ProgressRing } from '@/components/home/progress-ring';
 import { DrawerButton } from '@/components/navigation/drawer-button';
 import { FontWeight, Spacing } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { routes } from '@/navigation/routes';
 import { useCanSync } from '@/session/use-session';
 import { selectTodayActivitySummary, selectTreatmentPlan } from '@/store/activity-slice';
@@ -68,9 +69,11 @@ export default function HomeScreen() {
   const appointments = useAppSelector(selectUpcomingAppointments);
   const percentage = summary.all ? (summary.completed * 100) / summary.all : 0;
 
+  // Renewed as each one ends, so the next one takes its place on a screen left open
+  const now = useNow(appointments.map((appointment) => fromUtc(appointment.end_date).getTime()));
+
   // The saved list may be stale offline: leave out the ones already over or declined, and don't rely on its order
   const { nextAppointment, hasAppointmentToday } = useMemo(() => {
-    const now = new Date();
     const upcoming = appointments.filter(
       (appointment) =>
         fromUtc(appointment.end_date) > now &&
@@ -89,7 +92,7 @@ export default function HomeScreen() {
         (appointment) => fromUtc(appointment.end_date).toDateString() === now.toDateString(),
       ),
     };
-  }, [appointments]);
+  }, [appointments, now]);
 
   // The Appointments tab badge: an appointment today
   useEffect(() => {

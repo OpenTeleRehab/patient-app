@@ -72,18 +72,22 @@ export const appointmentApi = api.injectEndpoints({
         body: { status },
       }),
       transformResponse: () => undefined,
-      extraOptions: { showLoading: true, showError: true },
+      // The screen shows a failure (`useAppointmentActions`), translating a refusal's key
+      extraOptions: { showLoading: true },
       onQueryStarted: async (_args, { dispatch, queryFulfilled }) => {
-        await queryFulfilled;
+        // Reloaded either way: a refusal (e.g. `error_message.appointment_started`) means the list is out of date
+        await queryFulfilled.catch(() => undefined);
         reloadAppointments(dispatch);
       },
     }),
     deleteAppointment: build.mutation<void, number>({
       query: (id) => ({ url: `/appointment/${id}`, method: 'DELETE' }),
       transformResponse: () => undefined,
-      extraOptions: { showLoading: true, showError: true },
+      // The screen shows a failure (`useAppointmentActions`), translating a refusal's key
+      extraOptions: { showLoading: true },
       onQueryStarted: async (_args, { dispatch, queryFulfilled }) => {
-        await queryFulfilled;
+        // Reloaded either way: a refusal (e.g. `error_message.appointment_started`) means the list is out of date
+        await queryFulfilled.catch(() => undefined);
         reloadAppointments(dispatch);
       },
     }),
