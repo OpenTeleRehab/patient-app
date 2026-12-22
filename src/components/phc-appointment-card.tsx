@@ -1,10 +1,11 @@
-import { Button, type Colors, Icon, Text, useTheme } from '@rneui/themed';
+import { Button, Icon, Text, useTheme } from '@rneui/themed';
 import { router } from 'expo-router';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, type HostInstance, Platform, StyleSheet, View } from 'react-native';
 
 import { actionButtonProps } from '@/components/appointment-card';
+import { appointmentStatusColors } from '@/components/appointment-status';
 import { FontWeight, Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { usePhcAppointmentActions } from '@/hooks/use-phc-appointment-actions';
@@ -34,15 +35,6 @@ const statusChips = {
   declined: { key: 'phc.appointment.status.cancel', icon: 'cancel' },
   accepted: { key: 'phc.appointment.status.accept', icon: 'check-circle' },
 };
-
-// Chip text and fill per status; declined / accepted come from the theme, pending stays a neutral grey (≥4.5:1 on tint).
-// Accepted and declined are filled, with white text (4.7:1 on primary, 4.6:1 on `errorAccent`): primary text on a
-// light blue tint falls under 4.5:1 at 13 px
-const statusChipColors = (colors: Colors) => ({
-  pending: { color: '#4A4F57', tint: '#EEF0F2' },
-  declined: { color: colors.white, tint: colors.errorAccent },
-  accepted: { color: colors.white, tint: colors.primary },
-});
 
 // After the list has scrolled to the card: screen readers can't focus one off screen
 const FOCUS_DELAY = 800;
@@ -97,7 +89,7 @@ export function PhcAppointmentCard({
   const time = (date: Date) => formatClockTime(date);
   const status = phcAppointmentStatus(item);
   const statusStyle = statusChips[status];
-  const chip = statusChipColors(theme.colors)[status];
+  const chip = appointmentStatusColors(theme.colors)[status];
   const isOwn = isOwnAppointment(item, userId);
   const isPast = isPastAppointment(item, now);
   const answer = ownStatus(item, userId);

@@ -1,7 +1,8 @@
-import { Button, type Colors, Icon, Text, useTheme } from '@rneui/themed';
+import { Button, Icon, Text, useTheme } from '@rneui/themed';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { appointmentStatusColors, type AppointmentStatusTone } from '@/components/appointment-status';
 import { FontWeight, Spacing } from '@/constants/theme';
 import { useAppointmentActions } from '@/hooks/use-appointment-actions';
 import { useNow } from '@/hooks/use-now';
@@ -18,15 +19,14 @@ import { careProviderName } from '@/utils/care-provider';
 import { formatClockTime, fromUtc } from '@/utils/date';
 import { pad } from '@/utils/pad';
 
-type StatusTone = 'pending' | 'accepted' | 'cancelled';
-type Status = { key: string; tone: StatusTone; icon: string; isCancelled?: boolean };
+type Status = { key: string; tone: AppointmentStatusTone; icon: string; isCancelled?: boolean };
 
 // Status chips: colour is always paired with an icon and the written-out label, never shown by colour alone
 const STATUS_PENDING: Status = { key: 'appointment.status.pending', tone: 'pending', icon: 'schedule' };
 const STATUS_ACCEPTED: Status = { key: 'appointment.status.accept', tone: 'accepted', icon: 'check-circle' };
 const STATUS_CANCELLED: Status = {
   key: 'appointment.status.cancel',
-  tone: 'cancelled',
+  tone: 'declined',
   icon: 'cancel',
   isCancelled: true,
 };
@@ -44,15 +44,6 @@ const statusOf = (appointment: Appointment): Status => {
 
   return STATUS_ACCEPTED;
 };
-
-// Chip text and fill per tone; accepted / cancelled come from the theme, pending stays a neutral grey (≥4.5:1 on tint).
-// Accepted and declined are filled, with white text (4.7:1 on primary, 4.6:1 on `errorAccent`): primary text on a
-// light blue tint falls under 4.5:1 at 13 px
-const statusChipColors = (colors: Colors): Record<StatusTone, { color: string; tint: string }> => ({
-  pending: { color: '#4A4F57', tint: '#EEF0F2' },
-  accepted: { color: colors.white, tint: colors.primary },
-  cancelled: { color: colors.white, tint: colors.errorAccent },
-});
 
 // These replace the theme's buttonStyle and titleProps (two buttons share a row, with a smaller title shrunk to
 // fit), so they repeat what they need of them
@@ -136,7 +127,7 @@ export function AppointmentCard({ appointment, showActions, onPress }: Appointme
   const end = fromUtc(appointment.end_date);
   const time = (date: Date) => formatClockTime(date);
   const status = statusOf(appointment);
-  const chip = statusChipColors(theme.colors)[status.tone];
+  const chip = appointmentStatusColors(theme.colors)[status.tone];
   const isWithPhcWorker = phcWorkers.some((worker) => worker.id === Number(appointment.therapist_id));
   const provider = careProviderName(appointment.therapist_id, therapists, phcWorkers);
   const followUp = appointment.assistive_technology as { assistive_technology_id?: number } | null | undefined;
