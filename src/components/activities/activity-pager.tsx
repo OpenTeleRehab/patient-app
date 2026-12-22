@@ -10,11 +10,8 @@ const CURRENT_COLOR = '#B85C00';
 
 type ActivityPagerProps = {
   done: boolean[];
-  // Fill of a done bar not shown, instead of the light blue
   doneColor?: string;
-  // The arrow over the current bar
   showMarker?: boolean;
-  // In cards: 1.5 is halfway between the second and third card
   progress: SharedValue<number>;
   onSelect: (position: number) => void;
   style?: StyleProp<ViewStyle>;
@@ -118,8 +115,8 @@ const useStyles = makeStyles((theme) => ({
     height: 6,
   },
   barDone: {
-    backgroundColor: '#8CC2E8',
-    borderColor: '#8CC2E8',
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
   },
   overlay: {
     left: 0,
