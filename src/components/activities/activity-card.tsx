@@ -19,9 +19,9 @@ const IMAGE_HEIGHT = 250;
 const BODY_HEIGHT = 130;
 const getHeaderColors = (colors: Colors) => ({
   material: { background: colors.primary, content: colors.white },
-  questionnaire: { background: '#06038D', content: colors.white },
-  goal: { background: '#5BC2E7', content: '#06038D' },
-  done: { background: '#777777', content: '#000000' },
+  questionnaire: { background: colors.primaryDark, content: colors.white },
+  goal: { background: colors.primaryLight, content: colors.primaryDark },
+  done: { background: colors.greyFill, content: colors.dark },
 });
 
 type ActivityFile = { id: number; fileType?: string; fileGroupType?: string; hasThumbnail?: boolean | number };
@@ -275,10 +275,10 @@ const useStyles = makeStyles((theme) => ({
     backgroundColor: theme.colors.primary,
   },
   footerToDo: {
-    backgroundColor: '#EBEBEB',
+    backgroundColor: theme.colors.grey4,
   },
   footerText: {
-    color: '#000000',
+    color: theme.colors.dark,
     fontSize: 16,
     fontWeight: FontWeight.bold,
   },

@@ -5,6 +5,11 @@ import '@/global.css';
 export const BrandColors = {
   primary: '#0077C8',
   white: '#FFFFFF',
+  dark: '#000000',
+  primaryDark: '#06038D',
+  primaryLight: '#5BC2E7',
+  // A fill behind `dark` content (4.7:1), not for text: `grey` is darker and would bring that under 4.5:1
+  greyFill: '#777777',
   // Both at least 4.5:1 for small text on white and on the light greys used behind text (field, input, bubble);
   // #777777 and #E5231E fell to 3.6-3.8:1 on those
   grey: '#666666',

@@ -5,6 +5,10 @@ import '@rneui/themed';
 declare module '@rneui/themed' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
   export interface Colors {
+    readonly dark: string;
+    readonly primaryDark: string;
+    readonly primaryLight: string;
+    readonly greyFill: string;
     readonly text: string;
     readonly textSecondary: string;
     // Brighter error red for non-text indicators (icons, fills, borders); `error` stays for text
