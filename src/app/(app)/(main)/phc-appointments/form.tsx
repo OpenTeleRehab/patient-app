@@ -3,7 +3,7 @@ import { skipToken } from '@reduxjs/toolkit/query/react';
 import { Button, CheckBox, useTheme } from '@rneui/themed';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { type FieldValues, useController, useForm, useWatch } from 'react-hook-form';
+import { type FieldValues, useController, useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { z } from 'zod';
@@ -19,6 +19,7 @@ import { alert } from '@/confirm';
 import { RadioIcons } from '@/constants/rneui';
 import { getErrorMessage, isRejectedByServer } from '@/errors/api-error-message';
 import { type FormFieldProps, useTextFieldController } from '@/forms/use-text-field-controller';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { allowExactAppointmentReminders } from '@/notifications/appointment-reminder-scheduler';
 import { useCanSync } from '@/session/use-session';
 import { formatUtcDateTime } from '@/store/api/date-params';
@@ -166,6 +167,10 @@ function PhcAppointmentForm({ editing }: { editing: PhcAppointmentItem | undefin
     mode: 'onTouched',
     defaultValues: initialValues(editing),
   });
+  const { isDirty } = useFormState({ control: form.control });
+  const leave = useUnsavedChanges(isDirty, {
+    title: t(editing ? 'phc.appointment.edit' : 'phc.appointment.create'),
+  });
   const recipientType = useWatch({ control: form.control, name: 'recipientType' });
   const { setValue } = form;
   const isEditing = !!editing;
@@ -235,7 +240,7 @@ function PhcAppointmentForm({ editing }: { editing: PhcAppointmentItem | undefin
     }
 
     toast.success(t(editing ? 'phc.appointment.message.update_success' : 'phc.appointment.message.create_success'));
-    router.back();
+    leave(() => router.back());
     // Once accepted, its reminder 10 minutes before has to come on time
     allowExactAppointmentReminders();
   });
@@ -350,7 +355,16 @@ function NoteField<T extends FieldValues>(props: FormFieldProps<T>) {
 
 function initialValues(item: PhcAppointmentItem | undefined): Partial<FormValues> {
   if (!item) {
-    return { type: 'online', date: formatDate(new Date()), from: '', to: '', note: '' };
+    // Every field is listed, also the empty ones: a missing key makes react-hook-form report an untouched form as dirty
+    return {
+      type: 'online',
+      recipientType: undefined,
+      personId: undefined,
+      date: formatDate(new Date()),
+      from: '',
+      to: '',
+      note: '',
+    };
   }
 
   const { appointment } = item;

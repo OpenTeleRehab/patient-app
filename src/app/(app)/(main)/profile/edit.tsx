@@ -1,11 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { skipToken } from '@reduxjs/toolkit/query/react';
 import { Button } from '@rneui/themed';
-import { router, usePreventRemove } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router } from 'expo-router';
 import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Keyboard } from 'react-native';
 import { z } from 'zod';
 
 import { DateField } from '@/components/date-field';
@@ -13,10 +11,11 @@ import { FormSelectField } from '@/components/form-select-field';
 import { Box } from '@/components/layout';
 import { MainScreen } from '@/components/main-screen';
 import { TextField } from '@/components/text-field';
-import { alert, confirm } from '@/confirm';
+import { alert } from '@/confirm';
 import { getErrorMessage, isRejectedByServer } from '@/errors/api-error-message';
 import { useTextFieldController } from '@/forms/use-text-field-controller';
 import { useLoading } from '@/hooks/use-loading';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useCanSync, useSession } from '@/session/use-session';
 import { selectAccount } from '@/store/account-slice';
 import { useGetCountriesQuery } from '@/store/api/country-api';
@@ -83,25 +82,9 @@ export default function EditProfileScreen() {
   const firstNameProps = useTextFieldController({ control: form.control, name: 'first_name' });
   const lastNameProps = useTextFieldController({ control: form.control, name: 'last_name' });
 
-  // Leaving with unsaved changes asks first. Set once the user discards or the profile is saved, to let the
-  // screen go.
-  const [canLeave, setCanLeave] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
-
-  usePreventRemove(isDirty && !canLeave, async ({ repeat }) => {
-    Keyboard.dismiss();
-    const discard = await confirm({
-      title: t('edit.profile.title'),
-      message: t('edit.profile.discard.message'),
-      confirmText: t('common.ok'),
-      destructive: true,
-      cancelText: t('common.cancel'),
-    });
-
-    if (discard) {
-      setCanLeave(true);
-      repeat();
-    }
+  const leave = useUnsavedChanges(isDirty, {
+    title: t('edit.profile.title'),
+    message: t('edit.profile.discard.message'),
   });
 
   const save = form.handleSubmit(async (values) => {
@@ -142,16 +125,8 @@ export default function EditProfileScreen() {
     }
 
     toast.success(t('success.message.edit.profile'));
-    setCanLeave(true);
-    setIsSaved(true);
+    leave(() => router.back());
   });
-
-  // Back to the profile once saved, after the render that lifts the unsaved-changes prompt
-  useEffect(() => {
-    if (isSaved) {
-      router.back();
-    }
-  }, [isSaved]);
 
   if (!profile) {
     return null;

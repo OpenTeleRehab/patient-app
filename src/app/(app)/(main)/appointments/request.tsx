@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, CheckBox } from '@rneui/themed';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { useController, useForm, useWatch } from 'react-hook-form';
+import { useController, useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { z } from 'zod';
@@ -16,6 +16,7 @@ import { alert } from '@/confirm';
 import { RadioIcons } from '@/constants/rneui';
 import { getErrorMessage, isRejectedByServer } from '@/errors/api-error-message';
 import { useAppointment } from '@/hooks/use-appointment';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { routes } from '@/navigation/routes';
 import { allowExactAppointmentReminders } from '@/notifications/appointment-reminder-scheduler';
 import { useCanSync } from '@/session/use-session';
@@ -87,6 +88,10 @@ export default function RequestAppointmentScreen() {
     mode: 'onTouched',
     defaultValues: initialValues(appointment, profile?.therapist_id, hasPhcWorker, phcWorkers),
   });
+  const { isDirty } = useFormState({ control: form.control });
+  const leave = useUnsavedChanges(isDirty, {
+    title: t(isEditing ? 'appointment.edit_appointment' : 'appointment.request_appointment'),
+  });
   const careProviderType = useWatch({ control: form.control, name: 'careProviderType' });
   const { field: typeField } = useController({ control: form.control, name: 'type' });
 
@@ -126,7 +131,7 @@ export default function RequestAppointmentScreen() {
       fromUtc(appointment.end_date).getTime() === end.getTime() &&
       appointment.type === values.type
     ) {
-      router.back();
+      leave(() => router.back());
       return;
     }
 
@@ -152,11 +157,7 @@ export default function RequestAppointmentScreen() {
 
     toast.success(t('appointment.request_has_been_submitted_successfully'));
     // Editing came from the detail screen, which shows the old times: back to the list
-    if (isEditing) {
-      router.dismissTo(routes.appointments);
-    } else {
-      router.back();
-    }
+    leave(() => (isEditing ? router.dismissTo(routes.appointments) : router.back()));
 
     // Once accepted, its reminder 10 minutes before has to come on time
     allowExactAppointmentReminders();

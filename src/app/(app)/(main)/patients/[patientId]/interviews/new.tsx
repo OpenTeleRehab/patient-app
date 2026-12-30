@@ -1,17 +1,18 @@
 import { Button, Text } from '@rneui/themed';
-import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, Keyboard, View } from 'react-native';
 
 import { ScreeningQuestionView } from '@/components/interviews/screening-question';
 import { Stack } from '@/components/layout';
 import { MainScreen } from '@/components/main-screen';
-import { alert, confirm } from '@/confirm';
+import { alert } from '@/confirm';
 import { FontWeight } from '@/constants/theme';
 import { getErrorMessage, isKeptForRetry } from '@/errors/api-error-message';
 import { useLoading } from '@/hooks/use-loading';
 import { usePhcWorkerPatient } from '@/hooks/use-phc-worker-patient';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { routes } from '@/navigation/routes';
 import { useCanSync } from '@/session/use-session';
 import { useSubmitInterviewMutation } from '@/store/api/screening-questionnaire-api';
@@ -49,8 +50,6 @@ export default function NewInterviewScreen() {
   const [answers, setAnswers] = useState<ScreeningAnswers>({});
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [step, setStep] = useState(0);
-  // Set once submitted, to let the screen go without asking
-  const [submitted, setSubmitted] = useState<InterviewAnswerInput[]>();
 
   const questions = flattenSections(questionnaire?.sections ?? []);
   const resolved = withRatingDefaults(questions, answers);
@@ -59,26 +58,10 @@ export default function NewInterviewScreen() {
   const isLast = step >= visible.length - 1;
 
   // Nothing entered yet, nothing to lose
-  usePreventRemove(!submitted && hasAnyAnswer(answers), async ({ repeat }) => {
-    Keyboard.dismiss();
-    const leave = await confirm({
-      title: t('phc.screening_questionnaire.leave_alert_title'),
-      message: t('phc.screening_questionnaire.leave_alert_confirm_description'),
-      confirmText: t('common.ok'),
-      destructive: true,
-      cancelText: t('common.cancel'),
-    });
-
-    if (leave) {
-      repeat();
-    }
+  const leave = useUnsavedChanges(hasAnyAnswer(answers), {
+    title: t('phc.screening_questionnaire.leave_alert_title'),
+    message: t('phc.screening_questionnaire.leave_alert_confirm_description'),
   });
-
-  useEffect(() => {
-    if (submitted && questionnaire) {
-      router.replace(routes.interviewDetail(patientId, questionnaire.id, submitted));
-    }
-  }, [patientId, questionnaire, submitted]);
 
   if (!questionnaire || !patient) {
     return <MainScreen title={t('phc.interview')} onBack={() => router.back()} />;
@@ -124,6 +107,9 @@ export default function NewInterviewScreen() {
     goTo(step + 1);
   };
 
+  const showSubmitted = (submitted: InterviewAnswerInput[]) =>
+    leave(() => router.replace(routes.interviewDetail(patientId, questionnaire.id, submitted)));
+
   const submit = async () => {
     const found = Object.fromEntries(
       visible.map((question) => [question.id, errorOf(question.id)] as const).filter(([, error]) => !!error),
@@ -147,7 +133,7 @@ export default function NewInterviewScreen() {
           submitInterview({ questionnaireId: questionnaire.id, userId: patient.id, answers: input }).unwrap(),
         );
 
-        setSubmitted(sent?.answers ? (JSON.parse(sent.answers) as InterviewAnswerInput[]) : input);
+        showSubmitted(sent?.answers ? (JSON.parse(sent.answers) as InterviewAnswerInput[]) : input);
         return;
       } catch (error) {
         // Clinical answers: a sign-out closes this screen, so what may still be accepted goes to the queue
@@ -167,7 +153,7 @@ export default function NewInterviewScreen() {
       }),
     );
 
-    setSubmitted(input);
+    showSubmitted(input);
   };
 
   return (
@@ -189,7 +175,7 @@ export default function NewInterviewScreen() {
               <Button containerStyle={styles.button} title={t('common.next')} onPress={next} />
             )}
           </View>
-          {/* Once something is answered, leaving asks before discarding it (usePreventRemove) */}
+          {/* Once something is answered, leaving asks before discarding it (useUnsavedChanges) */}
           <Button title={t('common.cancel')} type="clear" onPress={() => router.back()} />
         </Stack>
       }
