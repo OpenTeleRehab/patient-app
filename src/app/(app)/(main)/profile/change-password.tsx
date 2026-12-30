@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@rneui/themed';
 import { router } from 'expo-router';
-import { useForm } from 'react-hook-form';
+import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
@@ -11,6 +11,7 @@ import { PasswordField } from '@/components/password-field';
 import { alert } from '@/confirm';
 import { getErrorMessage, isRejectedByServer } from '@/errors/api-error-message';
 import { useLoading } from '@/hooks/use-loading';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useCanSync } from '@/session/use-session';
 import { changePassword } from '@/store/auth-thunks';
 import { useAppDispatch } from '@/store/hooks';
@@ -43,6 +44,9 @@ export default function ChangePasswordScreen() {
     defaultValues: { current_password: '', new_password: '', confirm_new_password: '' },
   });
 
+  const { isDirty } = useFormState({ control: form.control });
+  const leave = useUnsavedChanges(isDirty, { title: t('password.change') });
+
   const submit = form.handleSubmit(async (values) => {
     try {
       await track(dispatch(changePassword(values)).unwrap());
@@ -58,7 +62,7 @@ export default function ChangePasswordScreen() {
     }
 
     toast.success(t('success.message.password.changed'));
-    router.back();
+    leave(() => router.back());
   });
 
   return (
@@ -90,7 +94,7 @@ export default function ChangePasswordScreen() {
 
       <Box marginTop={20}>
         <Stack space={10}>
-          <Button disabled={!canSync} title={t('password.change')} onPress={() => submit()} />
+          <Button disabled={!canSync || !isDirty} title={t('password.change')} onPress={() => submit()} />
           <Button title={t('common.cancel')} type="outline" onPress={() => router.back()} />
         </Stack>
       </Box>

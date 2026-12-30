@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { skipToken } from '@reduxjs/toolkit/query/react';
 import { Button } from '@rneui/themed';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
@@ -14,6 +14,7 @@ import { TextField } from '@/components/text-field';
 import { alert } from '@/confirm';
 import { useTextFieldController } from '@/forms/use-text-field-controller';
 import { usePhcWorkerPatient } from '@/hooks/use-phc-worker-patient';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useCanSync } from '@/session/use-session';
 import { useGetClinicsQuery } from '@/store/api/clinic-api';
 import { useGetProvincesByUserCountryQuery } from '@/store/api/province-api';
@@ -55,9 +56,13 @@ export default function PatientReferralScreen() {
     defaultValues: {
       region_id: profile?.region_id ?? undefined,
       province_id: profile?.province_id ?? undefined,
+      // Listed though empty: a missing key makes react-hook-form report an untouched form as dirty
+      to_clinic_id: undefined,
       request_reason: '',
     },
   });
+  const { isDirty } = useFormState({ control });
+  const leave = useUnsavedChanges(isDirty, { title: t('phc.patient.referral') });
   const regionId = useWatch({ control, name: 'region_id' });
   const provinceId = useWatch({ control, name: 'province_id' });
   const reason = useTextFieldController({ control, name: 'request_reason' });
@@ -88,7 +93,7 @@ export default function PatientReferralScreen() {
         message: t('success_message.referral.create'),
       });
 
-      router.back();
+      leave(() => router.back());
     })();
 
   return (

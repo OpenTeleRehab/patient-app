@@ -22,6 +22,7 @@ import { Spacing } from '@/constants/theme';
 import { getErrorMessage } from '@/errors/api-error-message';
 import { useTextFieldController } from '@/forms/use-text-field-controller';
 import { useLoading } from '@/hooks/use-loading';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useCanSync } from '@/session/use-session';
 import { useGetDefinedCountriesQuery } from '@/store/api/country-api';
 import { useDeletePendingSupplementaryMutation } from '@/store/api/patient-api';
@@ -90,7 +91,7 @@ export function PatientForm({ patient }: { patient?: PhcWorkerPatient }) {
     (definedCountries.find((item) => item.iso_code === userIsoCode) ?? definedCountries[0])?.phone_code ??
     '';
 
-  const { control, handleSubmit, setError, setValue } = useForm<PatientFormValues>({
+  const { control, handleSubmit, resetField, setError, setValue } = useForm<PatientFormValues>({
     resolver: zodResolver(patientSchema),
     mode: 'onTouched',
     defaultValues: {
@@ -111,13 +112,17 @@ export function PatientForm({ patient }: { patient?: PhcWorkerPatient }) {
   const lastName = useTextFieldController({ control, name: 'last_name' });
   const firstName = useTextFieldController({ control, name: 'first_name' });
   const note = useTextFieldController({ control, name: 'note' });
+  const leave = useUnsavedChanges(isDirty || invited.length > 0, {
+    title: t(isEdit ? 'phc.patient.edit' : 'phc.patient.create'),
+  });
 
-  // The defined countries may arrive after the form opened (first use online)
+  // The defined countries may arrive after the form opened (first use online). The code becomes the default value, as
+  // setting it would count as an unsaved change.
   useEffect(() => {
     if (!dialCode && defaultDialCode) {
-      setValue('dial_code', defaultDialCode);
+      resetField('dial_code', { defaultValue: defaultDialCode });
     }
-  }, [defaultDialCode, dialCode, setValue]);
+  }, [defaultDialCode, dialCode, resetField]);
 
   useEffect(() => {
     if (isDuplicate) {
@@ -200,7 +205,7 @@ export function PatientForm({ patient }: { patient?: PhcWorkerPatient }) {
         ),
       );
 
-      router.back();
+      leave(() => router.back());
     })();
 
   return (
